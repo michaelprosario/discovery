@@ -260,3 +260,27 @@ Think about these requirements and document in addSourcesToNotebook.md
 - Review src/cli.  I would like to see the CLI functions work again.
 - What changes do we need to make to connect the CLI use cases to our backend.
 - Document in cliTechPlan.md
+
+====
+
+- Need to make documentation site for  this project
+- Doc site needs to address common concerns  of an  open source project
+
+| Section | Purpose | Audience |
+| --- | --- | --- |
+| **[README](ca://s?q=How_do_I_write_a_good_README)** | Explain project at a glance | Everyone |
+| **[Getting Started](ca://s?q=Help_me_write_getting_started_docs)** | Quick onboarding | New users |
+| **[Usage Examples](ca://s?q=Create_usage_examples_for_my_project)** | Demonstrate real use | Users |
+| **[API Reference](ca://s?q=How_to_document_my_API)** | Technical depth | Developers |
+| **[Contribution Guidelines](ca://s?q=Write_contribution_guidelines)** | Enable contributions | Contributors |
+| **[FAQ](ca://s?q=Create_FAQ_for_my_project)** | Solve common issues | All |
+| **[License](ca://s?q=Help_me_choose_an_open_source_license)** | Legal clarity | Everyone |
+
+Make sure to include good details on using  the following elements
+- cli usage
+- using chroma as vector store
+- architecture
+
+Think about this project and implementation with MkDocs
+
+Document in docsPlan.md
