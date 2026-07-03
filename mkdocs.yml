@@ -1,0 +1,68 @@
+site_name: Discovery
+site_description: Local NotebookLM-like research system
+repo_url: https://github.com/michaelprosario/discovery
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - README: index.md
+  - Getting Started:
+      - Prerequisites: getting-started/prerequisites.md
+      - Local Setup: getting-started/local-setup.md
+      - Configuration: getting-started/configuration.md
+      - Run and Verify: getting-started/run-and-verify.md
+  - Usage Examples:
+      - Notebook Lifecycle: usage/notebook-lifecycle.md
+      - Source Ingestion: usage/source-ingestion.md
+      - Vector Search and QA: usage/vector-search-and-qa.md
+      - Output Generation: usage/output-generation.md
+  - CLI Guide:
+      - Overview: cli/overview.md
+      - Quickstart: cli/quickstart.md
+      - Command Groups: cli/command-groups.md
+      - Scripting: cli/scripting.md
+  - Vector Stores:
+      - Overview: vector-stores/overview.md
+      - Chroma: vector-stores/chroma.md
+      - Weaviate: vector-stores/weaviate.md
+      - Provider Selection: vector-stores/provider-selection.md
+  - Architecture:
+      - Clean Architecture: architecture/clean-architecture.md
+      - Domain Model: architecture/domain-model.md
+      - Request Flow: architecture/request-flow.md
+      - Auth Model: architecture/auth-model.md
+  - API Reference:
+      - Overview: api/overview.md
+      - Auth: api/auth.md
+      - Notebooks: api/notebooks.md
+      - Sources: api/sources.md
+      - Vectors: api/vectors.md
+      - Outputs: api/outputs.md
+      - QA: api/qa.md
+      - Articles: api/articles.md
+  - Contributing:
+      - Contribution Guidelines: contributing/contribution-guidelines.md
+      - Development Workflow: contributing/development-workflow.md
+      - Coding Standards: contributing/coding-standards.md
+      - Testing: contributing/testing.md
+      - MkDocs Operations: contributing/mkdocs-operations.md
+  - FAQ: faq.md
+  - License: license.md
