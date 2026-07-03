@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from src.core.interfaces.repositories.i_notebook_repository import INotebookRepository
 from .auth.jwt_auth import get_current_user_email_with_api_key
+from .auth.authorization import require_resource_owner_or_fail
 
 from ..core.services.vector_ingestion_service import VectorIngestionService
 from ..core.services.content_similarity_service import ContentSimilarityService
@@ -154,7 +155,7 @@ def get_content_similarity_service() -> ContentSimilarityService:
         vector_db_provider.close()
         db.close()
 
-def get_collection_name(notebook_id: UUID, notebook_repo: INotebookRepository) -> str:
+def get_collection_name(notebook) -> str:
     """
     Helper to get collection name for a notebook.
     
@@ -164,20 +165,13 @@ def get_collection_name(notebook_id: UUID, notebook_repo: INotebookRepository) -
     - Be a valid class name
     
     Args:
-        notebook_id: UUID of the notebook
+        notebook: Notebook entity
         
     Returns:
         Valid Weaviate collection name in format: note book name with spaces replaced by hyphens and invalid characters removed.    
     """
     
-    ## load the notebook via the id
-    notebook = notebook_repo.get_by_id(notebook_id)
-    if not notebook:
-        raise HTTPException(status_code=404, detail="Notebook not found")
-
-    print(notebook.value)
-
-    collection_name = notebook.value.name
+    collection_name = notebook.name
 
     # convert whole name to upper case
     collection_name = collection_name.upper()
@@ -186,6 +180,14 @@ def get_collection_name(notebook_id: UUID, notebook_repo: INotebookRepository) -
     collection_name = ''.join(char for char in collection_name if char.isalnum())
 
     return collection_name
+
+
+def _get_owned_notebook_or_404(notebook_repo: INotebookRepository, notebook_id: UUID, user_email: str):
+    notebook_result = notebook_repo.get_by_id(notebook_id)
+    if notebook_result.is_failure or not notebook_result.value:
+        raise HTTPException(status_code=404, detail={"error": "Notebook not found"})
+    require_resource_owner_or_fail(notebook_result.value, user_email, "Notebook")
+    return notebook_result.value
 
 # Endpoints
 @router.post(
@@ -220,7 +222,8 @@ def ingest_notebook(
     Raises:
         HTTPException: 404 if notebook not found, 500 if ingestion fails
     """
-    collection_name = get_collection_name(notebook_id, service._notebook_repository)
+    notebook = _get_owned_notebook_or_404(service._notebook_repository, notebook_id, current_user_email)
+    collection_name = get_collection_name(notebook)
     command = IngestNotebookCommand(
         notebook_id=notebook_id,
         collection_name=collection_name,
@@ -283,10 +286,12 @@ def search_similar_content(
     Raises:
         HTTPException: 404 if notebook not found, 500 if search fails
     """
+    notebook = _get_owned_notebook_or_404(service._notebook_repository, notebook_id, current_user_email)
+
     search_query = SimilaritySearchQuery(
         notebook_id=notebook_id,
         query_text=query,
-        collection_name=get_collection_name(notebook_id, service._notebook_repository),
+        collection_name=get_collection_name(notebook),
         limit=limit
     )
 
@@ -348,9 +353,11 @@ def get_vector_count(
     Raises:
         HTTPException: 404 if notebook not found
     """
+    notebook = _get_owned_notebook_or_404(service._notebook_repository, notebook_id, current_user_email)
+
     query = GetVectorCountQuery(
         notebook_id=notebook_id,
-        collection_name=get_collection_name(notebook_id, service._notebook_repository)
+        collection_name=get_collection_name(notebook)
     )
 
     result = service.get_vector_count(query)
@@ -398,9 +405,11 @@ def delete_notebook_vectors(
     Raises:
         HTTPException: 404 if notebook not found
     """
+    notebook = _get_owned_notebook_or_404(service._notebook_repository, notebook_id, current_user_email)
+
     command = DeleteNotebookVectorsCommand(
         notebook_id=notebook_id,
-        collection_name=get_collection_name(notebook_id, service._notebook_repository)
+        collection_name=get_collection_name(notebook)
     )
 
     result = service.delete_notebook_vectors(command)
@@ -456,27 +465,14 @@ def create_collection(
     from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
     from ..infrastructure.providers.vector_database_factory import create_vector_database_provider
 
-    # First verify that the notebook exists
+    # First verify that the notebook exists and is owned by the caller.
     db = next(get_db())
     try:
         notebook_repository = PostgresNotebookRepository(db)
-        from ..core.queries.notebook_queries import GetNotebookByIdQuery
-        from ..core.services.notebook_management_service import NotebookManagementService
-        
-        notebook_service = NotebookManagementService(notebook_repository)
-        query = GetNotebookByIdQuery(notebook_id=notebook_id)
-        notebook_result = notebook_service.get_notebook_by_id(query)
-        
-        if notebook_result.is_failure:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error": f"Notebook with ID {notebook_id} not found"}
-            )
+        notebook = _get_owned_notebook_or_404(notebook_repository, notebook_id, current_user_email)
+        collection_name = get_collection_name(notebook)
     finally:
         db.close()
-
-    # Get collection name using the existing helper function
-    collection_name = get_collection_name(notebook_id, notebook_repository)
 
     # Create vector database provider using factory
     vector_db_provider = create_vector_database_provider()

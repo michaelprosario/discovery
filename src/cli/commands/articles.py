@@ -11,7 +11,9 @@ articles_app = typer.Typer(help="Search external articles.")
 
 
 def _context(profile: str | None) -> RuntimeContext:
-    return load_runtime(profile)
+    runtime = load_runtime(profile)
+    runtime.require_authenticated()
+    return runtime
 
 
 @articles_app.command("search")
@@ -24,6 +26,6 @@ def search_articles(
     runtime = _context(profile)
     payload = {"question": question, "max_results": limit}
     with runtime.api_client() as client:
-        response = client.post_json("/articles/search", json=payload)
+        response = client.post_json("/api/articles/search", json=payload)
     articles = response.get("robust_articles", []) if isinstance(response, dict) else response
     render_output(articles, fmt=fmt, title="Articles")

@@ -34,8 +34,8 @@ class DiscoveryProfile(BaseModel):
 
     @property
     def is_authenticated(self) -> bool:
-        """Check if profile has valid authentication (JWT access token or legacy API key)."""
-        return self.access_token is not None or self.api_key is not None
+        """Check if profile has JWT authentication."""
+        return self.access_token is not None
 
 
 class DiscoveryConfig(BaseModel):

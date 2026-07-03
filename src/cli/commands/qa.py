@@ -11,8 +11,11 @@ from ..utils import ensure_notebook_id
 qa_app = typer.Typer(help="Ask questions against notebooks.")
 
 
-def _context(profile: str | None) -> RuntimeContext:
-    return load_runtime(profile)
+def _context(profile: str | None, *, require_auth: bool = True) -> RuntimeContext:
+    runtime = load_runtime(profile)
+    if require_auth:
+        runtime.require_authenticated()
+    return runtime
 
 
 @qa_app.command("ask")
@@ -53,7 +56,7 @@ def qa_health(
     profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to use"),
     fmt: OutputFormat = typer.Option(OutputFormat.TABLE, "--format", "-f", case_sensitive=False),
 ) -> None:
-    runtime = _context(profile)
+    runtime = _context(profile, require_auth=False)
     with runtime.api_client() as client:
         response = client.get_json("/api/notebooks/qa/health")
     render_output(response, fmt=fmt, title="QA Health")

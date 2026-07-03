@@ -9,11 +9,7 @@ from ..core.services.article_search_service import ArticleSearchService
 from ..core.queries.article_search_queries import ArticleSearchQuery
 from .dependencies.article_search import get_article_search_service
 
-router = APIRouter(
-    prefix="/articles",
-    tags=["articles"],
-    responses={404: {"description": "Not found"}},
-)
+router = APIRouter(tags=["articles"], responses={404: {"description": "Not found"}})
 
 
 class ArticleSearchRequest(BaseModel):
@@ -33,7 +29,8 @@ class ArticleSearchResponse(BaseModel):
     robust_articles: List[ArticleResponse] = Field(..., description="List of found articles")
 
 
-@router.post("/search", response_model=ArticleSearchResponse)
+@router.post("/api/articles/search", response_model=ArticleSearchResponse)
+@router.post("/articles/search", response_model=ArticleSearchResponse, include_in_schema=False)
 async def search_articles(
     request: ArticleSearchRequest,
     service: ArticleSearchService = Depends(get_article_search_service),

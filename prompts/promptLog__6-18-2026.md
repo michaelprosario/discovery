@@ -252,3 +252,11 @@ Think about these requirements and document in addSourcesToNotebook.md
     - I click the "copy text" on the answer
 - Then
     - The system stores the markdown into memory to be pasted in another app
+
+
+### 7/3
+- Review src/api
+- Think about how the API's are protected by auth
+- Review src/cli.  I would like to see the CLI functions work again.
+- What changes do we need to make to connect the CLI use cases to our backend.
+- Document in cliTechPlan.md

@@ -31,11 +31,9 @@ class DiscoveryApiClient(AbstractContextManager["DiscoveryApiClient"]):
             "User-Agent": "discovery-cli/0.2",
         }
 
-        # Prefer the JWT bearer token; fall back to a legacy API key if present.
+        # Protected API routes require JWT bearer tokens.
         if profile.access_token:
             headers["Authorization"] = f"Bearer {profile.access_token}"
-        elif profile.api_key:
-            headers["X-API-Key"] = profile.api_key
 
         self._client = httpx.Client(
             base_url=profile.base_url,
@@ -70,6 +68,12 @@ class DiscoveryApiClient(AbstractContextManager["DiscoveryApiClient"]):
                     response = self._client.request(method, path, **kwargs)
                 except httpx.RequestError as exc:  # pragma: no cover - network failures
                     raise ApiRequestError(f"Failed to reach API: {exc}") from exc
+
+        if response.status_code == 401 and not path.startswith("/api/auth/"):
+            raise ApiRequestError(
+                "Authentication required. Run discovery auth login --email <email>",
+                response.status_code,
+            )
 
         if response.status_code >= 400:
             raise ApiRequestError(self._extract_error(response), response.status_code)

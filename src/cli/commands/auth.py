@@ -5,7 +5,7 @@ from __future__ import annotations
 import typer
 
 from ..config_store import ConfigStore
-from ..exceptions import ConfigNotInitializedError, DiscoveryCLIError
+from ..exceptions import ApiRequestError, ConfigNotInitializedError, DiscoveryCLIError
 from ..http_client import DiscoveryApiClient
 from ..output import console
 from ..runtime import load_runtime
@@ -82,29 +82,6 @@ def login(
         raise typer.Exit(1)
 
 
-@auth_app.command("set-api-key")
-def set_api_key(
-    key: str = typer.Option(..., "--key", "-k", help="API key for authentication"),
-    profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to update"),
-) -> None:
-    """Set a legacy static API key (prefer 'discovery auth login')."""
-    try:
-        runtime = load_runtime(profile)
-        profile_obj = runtime.profile
-        profile_obj.api_key = key
-        _save_profile(profile_obj)
-        console.print(f"[green]✓ API key set for profile '{profile_obj.name}'[/green]")
-    except ConfigNotInitializedError:
-        console.print(
-            "[red]No profile configured.[/red] Run 'discovery config init' first.",
-            style="bold",
-        )
-        raise typer.Exit(1)
-    except DiscoveryCLIError as exc:
-        console.print(f"[red]Failed to set API key:[/red] {exc}", style="bold")
-        raise typer.Exit(1)
-
-
 @auth_app.command("logout")
 def logout(
     profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to logout"),
@@ -149,24 +126,29 @@ def auth_status(
         console.print(f"[bold]Profile:[/bold] {profile_obj.name}")
         console.print(f"[bold]API URL:[/bold] {profile_obj.base_url}")
 
-        if profile_obj.access_token:
-            console.print(f"[bold]Auth Method:[/bold] JWT (Bearer token)")
-            try:
-                with DiscoveryApiClient(profile_obj) as client:
-                    me = client.get_json("/api/auth/me")
-                console.print(f"[bold]User:[/bold] {me.get('email')}")
-                console.print(f"[bold]Roles:[/bold] {', '.join(me.get('roles', []))}")
-                console.print(f"[bold]Status:[/bold] [green]Authenticated[/green]")
-            except DiscoveryCLIError as exc:
-                console.print(f"[bold]Status:[/bold] [yellow]Token present but not verified ({exc})[/yellow]")
-        elif profile_obj.api_key:
-            masked_key = f"{'*' * 8}{profile_obj.api_key[-4:]}" if len(profile_obj.api_key) > 4 else "****"
-            console.print(f"[bold]Auth Method:[/bold] Legacy API Key")
-            console.print(f"[bold]API Key:[/bold] {masked_key}")
-            console.print(f"[bold]Status:[/bold] [green]Authenticated[/green]")
-        else:
-            console.print(f"[bold]Auth Method:[/bold] [red]Not authenticated[/red]")
-            console.print("Run 'discovery auth login --email <you>' to authenticate.")
+        console.print("[bold]Auth Method:[/bold] JWT (Bearer token)")
+
+        if not profile_obj.access_token:
+            legacy_hint = " Legacy API key found; run discovery auth login --email <email> to migrate." if profile_obj.api_key else ""
+            console.print(f"[bold]Status:[/bold] [yellow]logged-out[/yellow].{legacy_hint}")
+            return
+
+        try:
+            with DiscoveryApiClient(profile_obj) as client:
+                me = client.get_json("/api/auth/me")
+            console.print(f"[bold]User:[/bold] {me.get('email')}")
+            console.print(f"[bold]Roles:[/bold] {', '.join(me.get('roles', []))}")
+            console.print("[bold]Status:[/bold] [green]authenticated[/green]")
+            return
+        except ApiRequestError as exc:
+            if exc.status_code == 401 and profile_obj.refresh_token:
+                console.print("[bold]Status:[/bold] [red]refresh-failed[/red]")
+            elif exc.status_code == 401:
+                console.print("[bold]Status:[/bold] [yellow]expired[/yellow]")
+            else:
+                console.print(f"[bold]Status:[/bold] [yellow]token-check-failed ({exc})[/yellow]")
+
+            console.print("Run 'discovery auth login --email <email>' to authenticate.")
     except ConfigNotInitializedError:
         console.print("[red]No profile configured.[/red]", style="bold")
         raise typer.Exit(1)

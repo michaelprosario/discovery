@@ -21,14 +21,9 @@ The project publishes the console script `discovery` via the entry point declare
    ```bash
    discovery config init --url http://localhost:8000
    ```
-3. Set your API key for authentication:
+3. Login with email/password to obtain JWT tokens:
    ```bash
-   discovery auth set-api-key --key your-api-key-here
-   ```
-   
-   Or combine both steps:
-   ```bash
-   discovery config init --url http://localhost:8000 --api-key your-api-key-here
+   discovery auth login --email you@example.com
    ```
 
 4. Verify connectivity:
@@ -44,7 +39,7 @@ Configuration is stored in `~/.discovery/config.toml` (override with `DISCOVERY_
 
 ## Authentication
 
-The Discovery CLI uses API key authentication to communicate with the FastAPI backend.
+The Discovery CLI uses JWT bearer authentication to communicate with the FastAPI backend.
 
 ### Setup
 
@@ -53,22 +48,17 @@ The Discovery CLI uses API key authentication to communicate with the FastAPI ba
    discovery config init --url http://localhost:8000
    ```
 
-2. Set your API key:
+2. Login and store JWT tokens:
    ```bash
-   discovery auth set-api-key --key your-api-key-here
+   discovery auth login --email you@example.com
    ```
-
-Or combine both steps:
-```bash
-discovery config init --url http://localhost:8000 --api-key your-api-key-here
-```
 
 ### Authentication Commands
 
 ```bash
-discovery auth set-api-key --key <your-key>   # Set API key for authentication
+discovery auth login --email <you@example.com> # Login and store JWT tokens
 discovery auth status                          # Check authentication status
-discovery auth logout                          # Clear API key
+discovery auth logout                          # Clear stored JWT tokens
 ```
 
 ### Multiple Profiles
@@ -76,8 +66,8 @@ discovery auth logout                          # Clear API key
 Work with different API environments using profiles:
 
 ```bash
-# Create profile with API key
-discovery config init --url https://api.staging.com --api-key <key> --profile staging
+# Create profile
+discovery config init --url https://api.staging.com --profile staging
 
 # Use specific profile for commands
 discovery notebooks list --profile staging
@@ -98,7 +88,7 @@ Every resource listing command accepts `--format/--format json|yaml|text|table`.
 | Command | Alias | Highlights |
 | --- | --- | --- |
 | `discovery config` | — | Initialize profiles, switch `--profile`, emit `.env` snippets, run health checks. |
-| `discovery auth` | — | Manage API key authentication: set-api-key, status, logout. |
+| `discovery auth` | — | Manage JWT authentication: register, login, status, logout. |
 | `discovery notebooks` | `discovery nb` | CRUD operations, tag management, recent notebook tracking, blog post generation. |
 | `discovery sources` | `discovery src` | Add URL/file/text sources, list or inspect sources, delete entries. |
 | `discovery vectors` | `discovery vec` | Ingest notebooks, run semantic similarity queries, count/purge vectors, create collections. |
@@ -117,7 +107,7 @@ All commands respect `--profile` to target a specific configuration profile. Whe
 ## Environment Variables
 
 - `DISCOVERY_CONFIG_HOME`: override the configuration directory (default `~/.discovery`).
-- `DISCOVERY_API_URL`, `DISCOVERY_API_KEY`, `DISCOVERY_NOTEBOOK_GUID`: produced by `discovery config env` for shell integration.
+- `DISCOVERY_API_URL`, `DISCOVERY_NOTEBOOK_GUID`: produced by `discovery config env` for shell integration.
 
 ## Development Notes
 
@@ -134,17 +124,27 @@ discovery notebooks --help
 
 # Initialize and authenticate
 discovery config init --url http://localhost:8000
-discovery auth set-api-key --key your-api-key-here
+discovery auth login --email you@example.com
 
 # Work with notebooks
 discovery notebooks list --format json
 
+# Add notebook
+discovery notebooks create
+
+48a0acad-e09e-4da0-bfd9-c3fff8b42dca
+
 # Add sources
-discovery src add url --notebook 380fe8dc-73ff-4b7b-a2a2-0025905a12da --format json --url https://en.wikipedia.org/wiki/Bill_Gates
+
+discovery src add url --notebook 48a0acad-e09e-4da0-bfd9-c3fff8b42dca --format json --url https://en.wikipedia.org/wiki/Genetic_algorithm
+
+
 
 # Ingest vectors
-discovery vectors ingest --notebook 380fe8dc-73ff-4b7b-a2a2-0025905a12da
+discovery vectors ingest --notebook 48a0acad-e09e-4da0-bfd9-c3fff8b42dca
+
+
 
 # Ask questions
-discovery qa ask --notebook 380fe8dc-73ff-4b7b-a2a2-0025905a12da --format json --question "When was bill gates born?"
+discovery qa ask --notebook 48a0acad-e09e-4da0-bfd9-c3fff8b42dca --format json --question "How does a genetic algorithm work?"
 ```

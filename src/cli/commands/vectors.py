@@ -14,7 +14,9 @@ vectors_app.add_typer(collection_app, name="collection")
 
 
 def _context(profile: str | None) -> RuntimeContext:
-    return load_runtime(profile)
+    runtime = load_runtime(profile)
+    runtime.require_authenticated()
+    return runtime
 
 
 @vectors_app.command("ingest")

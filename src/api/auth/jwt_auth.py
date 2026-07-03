@@ -62,8 +62,8 @@ async def get_current_user_email_with_api_key(
     """
     Back-compat alias for the dependency every router already imports.
 
-    The former dual token-or-API-key flow collapses to "valid JWT" now.
-    Kept as a distinct name so routers stay unchanged.
+    This alias now always resolves from a valid JWT.
+    Kept as a distinct name so existing router imports stay unchanged.
     """
     email = claims.get("email")
     if not email:
