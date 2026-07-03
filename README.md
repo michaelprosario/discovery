@@ -42,10 +42,9 @@ This FastAPI-based application follows Clean Architecture principles, ensuring c
 - **Clean Architecture**: Framework-independent core business logic, fully testable
 - **RESTful API**: Comprehensive FastAPI backend with interactive documentation
 - **CLI Tool**: Full-featured command-line interface for all operations
-- **Local-First**: All data stored locally with PostgreSQL and Weaviate
+
 
 **🔒 Privacy & Control**
-- **Data Sovereignty**: Everything runs locally on your infrastructure
 - **No Cloud Lock-in**: Works entirely offline (except for optional Gemini API calls)
 - **Configurable AI**: Support for custom LLM and embedding model configurations
 
@@ -54,7 +53,7 @@ This FastAPI-based application follows Clean Architecture principles, ensuring c
 - **Notebooks**: A collection of related sources for a specific project or topic.
 - **Sources**: Research materials imported into a notebook, such as files (PDF, DOCX, TXT, MD) and URLs.
 - **Outputs**: Generated content, such as summaries or blog posts, created from the sources in a notebook.
-- **Vector Search**: Semantic similarity search powered by Weaviate vector database for finding relevant content chunks within notebooks.
+- **Vector Search**: Semantic similarity search powered by vector database for finding relevant content chunks within notebooks.
 
 ## Getting Started for Developers
 
@@ -102,7 +101,7 @@ DATABASE_URL="postgresql://postgres:Foobar321@localhost:5432/postgres"
 
 # AI Services
 GEMINI_API_KEY="your_gemini_api_key_here"        # For Google Gemini LLM
-GEMINI_MODEL="gemini-3-pro-preview"              # Gemini model to use (optional, defaults to gemini-2.0-flash-001)
+GEMINI_MODEL="gemini-3-flash-preview"              # Gemini model to use (optional, defaults to gemini-2.0-flash-001)
 
 # Google Search Services
 GOOGLE_CUSTOM_SEARCH_API_KEY="your_google_search_api_key"     # For web search features
@@ -142,7 +141,7 @@ uv run alembic upgrade head
 
 See [Database Migrations](#database-migrations) below for more details on creating and managing migrations.
 
-#### 2. Vector Database Setup (Optional but Recommended)
+#### 2. Vector Database Setup (Optional)
 
 For semantic search capabilities, start Weaviate:
 
@@ -176,7 +175,7 @@ uv run uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
 Verify everything works correctly:
 
 ```bash
-# Run all tests (should pass ~42 tests)
+# Run all tests
 ./scripts/test.sh
 
 # Or using uv directly
@@ -232,23 +231,6 @@ uv run alembic downgrade base
 ```
 
 > **Note:** Run all Alembic commands from the project root so it can locate `alembic.ini`. If you've activated the virtual environment (`source .venv/bin/activate`), you can drop the `uv run` prefix and call `alembic` directly.
-
-### Vector Search Demo
-
-A demonstration script is provided to showcase the vector search capabilities:
-
-```bash
-python scripts/ingest_wikipedia_notebook.py
-```
-
-This script will:
-1. Create a new notebook with a random name
-2. Import two Wikipedia articles (Monsters, Inc. and Monsters University)
-3. Ingest the content into the vector database
-4. Perform sample similarity search queries
-5. Display the results
-
-Make sure both the API server and Weaviate are running before executing the demo.
 
 ## Architecture & Clean Code Principles
 
@@ -342,9 +324,6 @@ Enable semantic search across your research materials:
 - `GET /api/notebooks/{id}/vectors/count` - Get vector count for notebook
 - `DELETE /api/notebooks/{id}/vectors` - Clear all vectors for notebook
 
-### Interactive Documentation
-
-Access the full API documentation at: **http://localhost:8000/docs**
 
 ### Demo & Testing
 
