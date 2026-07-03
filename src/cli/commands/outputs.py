@@ -14,7 +14,9 @@ outputs_app = typer.Typer(help="Manage generated outputs.")
 
 
 def _context(profile: str | None) -> RuntimeContext:
-    return load_runtime(profile)
+    runtime = load_runtime(profile)
+    runtime.require_authenticated()
+    return runtime
 
 
 @outputs_app.command("list")

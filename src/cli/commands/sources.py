@@ -16,7 +16,9 @@ sources_app.add_typer(add_app, name="add")
 
 
 def _context(profile: str | None) -> RuntimeContext:
-    return load_runtime(profile)
+    runtime = load_runtime(profile)
+    runtime.require_authenticated()
+    return runtime
 
 
 @add_app.command("url")
@@ -133,3 +135,88 @@ def delete_source(
     with runtime.api_client() as client:
         client.delete(f"/api/sources/{source_id}", params={"notebook_id": notebook_id})
     console.print(f"[green]Source {source_id} removed.[/green]")
+
+
+@sources_app.command("rename")
+def rename_source(
+    source_id: str = typer.Argument(..., help="Source GUID"),
+    name: str = typer.Option(..., "--name", prompt="New source name", help="New source name"),
+    profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to use"),
+    fmt: OutputFormat = typer.Option(OutputFormat.TABLE, "--format", "-f", case_sensitive=False),
+) -> None:
+    runtime = _context(profile)
+    with runtime.api_client() as client:
+        response = client.patch_json(f"/api/sources/{source_id}/rename", json={"new_name": name})
+    render_output(response, fmt=fmt, title="Source Renamed")
+
+
+@sources_app.command("restore")
+def restore_source(
+    source_id: str = typer.Argument(..., help="Source GUID"),
+    notebook: str | None = typer.Option(None, "--notebook", "-n", help="Notebook GUID"),
+    profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to use"),
+    fmt: OutputFormat = typer.Option(OutputFormat.TABLE, "--format", "-f", case_sensitive=False),
+) -> None:
+    runtime = _context(profile)
+    notebook_id = ensure_notebook_id(notebook, runtime.fallback_notebook())
+    with runtime.api_client() as client:
+        response = client.post_json(f"/api/sources/{source_id}/restore", params={"notebook_id": notebook_id})
+    runtime.remember_notebook(notebook_id)
+    render_output(response, fmt=fmt, title="Source Restored")
+
+
+@sources_app.command("extract")
+def extract_source_content(
+    source_id: str = typer.Argument(..., help="Source GUID"),
+    force: bool = typer.Option(False, "--force", help="Force re-extraction"),
+    profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to use"),
+    fmt: OutputFormat = typer.Option(OutputFormat.TABLE, "--format", "-f", case_sensitive=False),
+) -> None:
+    runtime = _context(profile)
+    with runtime.api_client() as client:
+        response = client.post_json(f"/api/sources/{source_id}/extract", json={"force": force})
+    render_output(response, fmt=fmt, title="Source Content Extracted")
+
+
+@sources_app.command("preview")
+def preview_source(
+    source_id: str = typer.Argument(..., help="Source GUID"),
+    length: int = typer.Option(500, "--length", help="Preview length"),
+    profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to use"),
+    fmt: OutputFormat = typer.Option(OutputFormat.TEXT, "--format", "-f", case_sensitive=False),
+) -> None:
+    runtime = _context(profile)
+    with runtime.api_client() as client:
+        response = client.get_json(f"/api/sources/{source_id}/preview", params={"length": length})
+
+    if fmt == OutputFormat.TEXT and isinstance(response, dict):
+        console.print(response.get("preview", ""))
+        return
+
+    render_output(response, fmt=fmt, title=f"Source Preview {source_id}")
+
+
+@sources_app.command("search-and-add")
+def search_and_add_sources(
+    notebook: str | None = typer.Option(None, "--notebook", "-n", help="Notebook GUID"),
+    phrase: str = typer.Option(..., "--phrase", prompt="Search phrase", help="Search phrase or question"),
+    max_results: int = typer.Option(10, "--max-results", help="Maximum articles to attempt"),
+    profile: str | None = typer.Option(None, "--profile", "-p", help="Profile to use"),
+    fmt: OutputFormat = typer.Option(OutputFormat.TABLE, "--format", "-f", case_sensitive=False),
+) -> None:
+    runtime = _context(profile)
+    notebook_id = ensure_notebook_id(notebook, runtime.fallback_notebook())
+    payload = {
+        "notebook_id": notebook_id,
+        "search_phrase": phrase,
+        "max_results": max_results,
+    }
+    with runtime.api_client(timeout=120.0) as client:
+        response = client.post_json("/api/sources/search-and-add", json=payload)
+    runtime.remember_notebook(notebook_id)
+
+    if fmt == OutputFormat.TABLE and isinstance(response, dict):
+        render_output(response.get("results", []), fmt=fmt, title="Search and Add Results")
+        return
+
+    render_output(response, fmt=fmt, title="Search and Add Results")

@@ -17,7 +17,9 @@ notebooks_app.add_typer(tags_app, name="tags")
 
 
 def _context(profile: str | None) -> RuntimeContext:
-    return load_runtime(profile)
+    runtime = load_runtime(profile)
+    runtime.require_authenticated()
+    return runtime
 
 
 @notebooks_app.command("list")

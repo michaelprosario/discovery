@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from .config_store import CLIState, ConfigStore, DiscoveryConfig, DiscoveryProfile
-from .exceptions import ConfigNotInitializedError
+from .exceptions import ConfigNotInitializedError, DiscoveryCLIError
 from .http_client import DiscoveryApiClient
 
 
@@ -33,6 +33,13 @@ class RuntimeContext:
         if recent:
             return recent
         return self.profile.default_notebook
+
+    def require_authenticated(self) -> None:
+        """Fail fast when a protected command is executed without JWT auth."""
+        if not self.profile.access_token:
+            raise DiscoveryCLIError(
+                "Authentication required. Run discovery auth login --email <email>"
+            )
 
     @contextmanager
     def api_client(self, *, timeout: float = 30.0, verbose: bool = False) -> Iterator[DiscoveryApiClient]:

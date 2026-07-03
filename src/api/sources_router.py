@@ -23,7 +23,7 @@ from ..core.queries.source_queries import (
 )
 from ..core.queries.article_search_queries import ArticleSearchQuery
 from ..core.value_objects.enums import SourceType, FileType, SortOption, SortOrder
-from .auth.jwt_auth import get_current_user_email, get_current_user_email_with_api_key
+from .auth.jwt_auth import get_current_user_email_with_api_key
 from .auth.authorization import require_resource_owner_or_fail
 from .dependencies.article_search import get_article_search_service
 from .dtos import (
@@ -159,6 +159,18 @@ def summary_to_source_response(summary) -> SourceResponse:
         updated_at=summary.updated_at,
         deleted_at=summary.deleted_at
     )
+
+
+def _get_owned_notebook_or_404(service: SourceIngestionService, notebook_id: UUID, user_email: str):
+    """Load notebook and enforce ownership for source operations."""
+    notebook_result = service._notebook_repository.get_by_id(notebook_id)
+    if notebook_result.is_failure or not notebook_result.value:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "Notebook not found"},
+        )
+    require_resource_owner_or_fail(notebook_result.value, user_email, "Notebook")
+    return notebook_result.value
 
 
 @router.post(
@@ -465,6 +477,8 @@ def get_source(
             detail={"error": result.error}
         )
 
+    require_resource_owner_or_fail(result.value, current_user_email, "Source")
+
     return to_source_response(result.value)
 
 
@@ -504,6 +518,8 @@ def list_sources_by_notebook(
     Returns:
         List of sources with total count
     """
+    _get_owned_notebook_or_404(service, notebook_id, current_user_email)
+
     # Convert string enums if provided
     source_type_enum = None
     if source_type:
@@ -595,6 +611,7 @@ def rename_source(
         )
     
     source = get_result.value
+    require_resource_owner_or_fail(source, current_user_email, "Source")
     
     # Now use the actual notebook_id from the source
     command = RenameSourceCommand(
@@ -657,6 +674,15 @@ def delete_source(
     Raises:
         HTTPException: 404 if source not found
     """
+    get_query = GetSourceByIdQuery(source_id=source_id, include_deleted=True)
+    get_result = service.get_source_by_id(get_query)
+    if get_result.is_failure:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": get_result.error}
+        )
+    require_resource_owner_or_fail(get_result.value, current_user_email, "Source")
+
     command = DeleteSourceCommand(
         source_id=source_id,
         notebook_id=notebook_id
@@ -701,6 +727,15 @@ def restore_source(
     Raises:
         HTTPException: 400 if not deleted, 404 if not found
     """
+    get_query = GetSourceByIdQuery(source_id=source_id, include_deleted=True)
+    get_result = service.get_source_by_id(get_query)
+    if get_result.is_failure:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": get_result.error}
+        )
+    require_resource_owner_or_fail(get_result.value, current_user_email, "Source")
+
     command = RestoreSourceCommand(
         source_id=source_id,
         notebook_id=notebook_id
@@ -763,6 +798,7 @@ def extract_content(
         )
     
     source = get_result.value
+    require_resource_owner_or_fail(source, current_user_email, "Source")
     
     # Now use the actual notebook_id from the source
     command = ExtractContentCommand(
@@ -819,6 +855,7 @@ def get_source_preview(
         )
 
     source = result.value
+    require_resource_owner_or_fail(source, current_user_email, "Source")
     preview = source.get_preview(length)
 
     return SourcePreviewResponse(
@@ -863,6 +900,8 @@ def add_sources_by_search(
     Raises:
         HTTPException: 400 for validation errors, 404 if notebook not found, 500 for search failures
     """
+    _get_owned_notebook_or_404(source_service, request.notebook_id, current_user_email)
+
     # First, search for articles
     search_query = ArticleSearchQuery(
         question=request.search_phrase,

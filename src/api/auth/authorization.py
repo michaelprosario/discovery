@@ -3,7 +3,7 @@ from typing import Protocol, Optional
 
 from fastapi import HTTPException, status
 
-# System user email for API key authentication (has full access)
+# Reserved system user email for internal use.
 SYSTEM_USER_EMAIL = "api_key_user@system"
 
 
@@ -16,7 +16,7 @@ def require_resource_owner(resource: OwnedResource, user_email: str) -> None:
     """
     Verify that the user owns the resource.
     
-    System user (API key authentication) bypasses ownership checks.
+    The reserved system user bypasses ownership checks.
     
     Args:
         resource: Resource with created_by field
@@ -25,7 +25,7 @@ def require_resource_owner(resource: OwnedResource, user_email: str) -> None:
     Raises:
         HTTPException: 403 Forbidden if user doesn't own the resource
     """
-    # System user has full access
+    # Reserved system user has full access.
     if user_email == SYSTEM_USER_EMAIL:
         return
     
@@ -44,7 +44,7 @@ def require_resource_owner_or_fail(
     """
     Verify resource exists and user owns it.
     
-    System user (API key authentication) bypasses ownership checks.
+    The reserved system user bypasses ownership checks.
     
     Args:
         resource: Resource to check (may be None)
@@ -54,7 +54,7 @@ def require_resource_owner_or_fail(
     Raises:
         HTTPException: 404 if resource not found or not owned by user
     """
-    # System user has full access to all resources
+    # Reserved system user has full access to all resources.
     if user_email == SYSTEM_USER_EMAIL:
         if not resource:
             raise HTTPException(

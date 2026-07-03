@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from src.core.entities.notebook import Notebook
 from .auth.jwt_auth import get_current_user_email_with_api_key
+from .auth.authorization import require_resource_owner_or_fail
 
 from ..core.services.qa_rag_service import QaRagService
 from ..core.commands.qa_commands import AskQuestionCommand
@@ -105,6 +106,17 @@ def get_collection_name(notebook: Notebook) -> str:
     return collection_name
 
 
+def _get_owned_notebook_or_404(notebook_repo, notebook_id: UUID, user_email: str) -> Notebook:
+    notebook_result = notebook_repo.get_by_id(notebook_id)
+    if notebook_result.is_failure or not notebook_result.value:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "Notebook not found"},
+        )
+    require_resource_owner_or_fail(notebook_result.value, user_email, "Notebook")
+    return notebook_result.value
+
+
 # Endpoints
 @router.post(
     "/{notebook_id}/qa",
@@ -143,9 +155,8 @@ def ask_question(
     """
     # Generate collection name for this notebook
 
-    notebook = service._notebook_repository.get_by_id(notebook_id)
-
-    collection_name = get_collection_name(notebook.value)
+    notebook = _get_owned_notebook_or_404(service._notebook_repository, notebook_id, current_user_email)
+    collection_name = get_collection_name(notebook)
     
     # Create LLM parameters
     llm_parameters = LlmGenerationParameters(

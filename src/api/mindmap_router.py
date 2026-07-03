@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel, Field
 
 from .auth.jwt_auth import get_current_user_email_with_api_key
+from .auth.authorization import require_resource_owner_or_fail
 
 from ..core.services.mindmap_service import MindMapService
 from ..core.interfaces.repositories.i_notebook_repository import INotebookRepository
@@ -46,6 +47,17 @@ def get_collection_name(notebook) -> str:
     # Remove invalid characters
     collection_name = ''.join(char for char in collection_name if char.isalnum())
     return collection_name
+
+
+def _get_owned_notebook_or_404(notebook_repo: INotebookRepository, notebook_id: UUID, user_email: str):
+    notebook_result = notebook_repo.get_by_id(notebook_id)
+    if notebook_result.is_failure or not notebook_result.value:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "Notebook not found"},
+        )
+    require_resource_owner_or_fail(notebook_result.value, user_email, "Notebook")
+    return notebook_result.value
 
 
 # DTOs
@@ -135,19 +147,8 @@ def generate_mindmap(
     Returns:
         Mind map response with markdown outline and sources
     """
-    # Get collection name for the notebook
-    from ..infrastructure.database.connection import get_db
-    db = next(get_db())
-    notebook_repo = PostgresNotebookRepository(db)
-    notebook_result = notebook_repo.get_by_id(notebook_id)
-    
-    if notebook_result.is_failure or not notebook_result.value:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"error": "Notebook not found"}
-        )
-    
-    notebook = notebook_result.value
+    # Get collection name for the notebook after ownership verification.
+    notebook = _get_owned_notebook_or_404(service._notebook_repository, notebook_id, current_user_email)
     collection_name = get_collection_name(notebook)
     
     # Create LLM parameters
@@ -226,6 +227,13 @@ def get_mindmap_viewer(
     Returns:
         HTML page with mind map viewer
     """
+    db = next(get_db())
+    try:
+        notebook_repo = PostgresNotebookRepository(db)
+        _get_owned_notebook_or_404(notebook_repo, notebook_id, current_user_email)
+    finally:
+        db.close()
+
     html_content = f"""<!DOCTYPE html>
 <html lang="en">
 <head>

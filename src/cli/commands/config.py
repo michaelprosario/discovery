@@ -15,7 +15,6 @@ config_app = typer.Typer(help="Configure Discovery CLI profiles.")
 @config_app.command("init")
 def init_config(
     url: str = typer.Option(None, "--url", prompt=False, help="Discovery API base URL"),
-    api_key: str | None = typer.Option(None, "--api-key", help="API key for authentication"),
     profile: str = typer.Option("default", "--profile", "-p", help="Profile name"),
     default_notebook: str | None = typer.Option(None, "--default-notebook", help="Default notebook GUID"),
     overwrite: bool = typer.Option(False, "--overwrite", help="Overwrite existing configuration"),
@@ -30,16 +29,11 @@ def init_config(
     profile_model = DiscoveryProfile(
         name=profile,
         url=url,
-        api_key=api_key,
         default_notebook=default_notebook,
     )
     store.upsert_profile(profile_model, make_active=True)
     console.print(f"[green]Profile '{profile}' saved.[/green]")
-    
-    if api_key:
-        console.print("[green]API key configured.[/green]")
-    else:
-        console.print("[yellow]No API key provided. Set one with: discovery auth set-api-key --key <your-key>[/yellow]")
+    console.print("[yellow]Authenticate with: discovery auth login --email <email>[/yellow]")
     
     try:
         with DiscoveryApiClient(profile_model) as client:
@@ -63,7 +57,7 @@ def show_config(raw: bool = typer.Option(False, "--raw", help="Emit machine-read
             {
                 "profile": name,
                 "url": profile.base_url,
-                "api_key": "(set)" if profile.api_key else "",
+                "jwt": "(set)" if profile.access_token else "",
                 "default_notebook": profile.default_notebook or "",
                 "active": "yes" if name == config.active_profile else "",
             }
@@ -95,8 +89,6 @@ def export_env(profile: str | None = typer.Option(None, "--profile", "-p", help=
     lines = [
         f"DISCOVERY_API_URL={profile_model.base_url}",
     ]
-    if profile_model.api_key:
-        lines.append(f"DISCOVERY_API_KEY={profile_model.api_key}")
     if profile_model.default_notebook:
         lines.append(f"DISCOVERY_NOTEBOOK_GUID={profile_model.default_notebook}")
     console.print("\n".join(lines))
