@@ -15,12 +15,16 @@ export interface ValidationError {
 export class ApiError extends Error {
   status: number;
   validationErrors?: ValidationError[];
+  category?: string;
+  retryable: boolean;
 
-  constructor(status: number, message: string, validationErrors?: ValidationError[]) {
+  constructor(status: number, message: string, validationErrors?: ValidationError[], category?: string, retryable = false) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.validationErrors = validationErrors;
+    this.category = category;
+    this.retryable = retryable;
   }
 }
 
@@ -42,14 +46,18 @@ interface RequestOptions {
 function parseError(status: number, payload: unknown): ApiError {
   let message = `Request failed (${status})`;
   let validationErrors: ValidationError[] | undefined;
+  let category: string | undefined;
+  let retryable = false;
 
   const detail = (payload as { detail?: unknown })?.detail ?? payload;
 
   if (typeof detail === 'string') {
     message = detail;
   } else if (detail && typeof detail === 'object') {
-    const obj = detail as { error?: string; validation_errors?: ValidationError[] };
+    const obj = detail as { error?: string; validation_errors?: ValidationError[]; category?: string; retryable?: boolean };
     if (obj.error) message = obj.error;
+    category = obj.category;
+    retryable = obj.retryable === true;
     if (Array.isArray(obj.validation_errors)) {
       validationErrors = obj.validation_errors;
       if (!obj.error && validationErrors.length) {
@@ -58,7 +66,7 @@ function parseError(status: number, payload: unknown): ApiError {
     }
   }
 
-  return new ApiError(status, message, validationErrors);
+  return new ApiError(status, message, validationErrors, category, retryable);
 }
 
 async function readBody(res: Response): Promise<unknown> {

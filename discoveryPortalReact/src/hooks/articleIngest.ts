@@ -17,6 +17,8 @@ export interface FailedArticle {
   title: string;
   link: string;
   reason: string;
+  category?: string;
+  retryable?: boolean;
 }
 
 export interface ImportProgress {
@@ -28,6 +30,14 @@ export function messageOf(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;
   return 'Unknown error';
+}
+
+export function categoryOf(err: unknown): string | undefined {
+  return err instanceof ApiError ? err.category : undefined;
+}
+
+export function isRetryable(err: unknown): boolean {
+  return err instanceof ApiError ? err.retryable : false;
 }
 
 export function dedupeByLink(articles: ArticleResult[]): ArticleResult[] {
@@ -75,7 +85,13 @@ export async function importArticlesSequential(
       });
       added.push({ title: article.title, link: article.link, sourceId: source.id });
     } catch (err) {
-      failed.push({ title: article.title, link: article.link, reason: messageOf(err) });
+      failed.push({
+        title: article.title,
+        link: article.link,
+        reason: messageOf(err),
+        category: categoryOf(err),
+        retryable: isRetryable(err),
+      });
     }
   }
   return { added, failed };

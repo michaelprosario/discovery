@@ -19,6 +19,8 @@ class Result(Generic[T]):
     _error: Optional[str] = None
     _validation_errors: Optional[List[ValidationError]] = None
     _is_success: bool = False
+    _failure_category: Optional[str] = None
+    _retryable: bool = False
 
     @property
     def is_success(self) -> bool:
@@ -47,15 +49,30 @@ class Result(Generic[T]):
         """Returns validation errors if any, None otherwise."""
         return self._validation_errors
 
+    @property
+    def failure_category(self) -> Optional[str]:
+        """Stable machine-readable category for a failed operation."""
+        return self._failure_category
+
+    @property
+    def retryable(self) -> bool:
+        """Whether retrying the operation may succeed."""
+        return self._retryable
+
     @staticmethod
     def success(value: T) -> 'Result[T]':
         """Creates a successful result with a value."""
         return Result(_value=value, _is_success=True)
 
     @staticmethod
-    def failure(error: str) -> 'Result[T]':
+    def failure(error: str, category: Optional[str] = None, retryable: bool = False) -> 'Result[T]':
         """Creates a failed result with an error message."""
-        return Result(_error=error, _is_success=False)
+        return Result(
+            _error=error,
+            _is_success=False,
+            _failure_category=category,
+            _retryable=retryable,
+        )
 
     @staticmethod
     def validation_failure(errors: List[ValidationError]) -> 'Result[T]':

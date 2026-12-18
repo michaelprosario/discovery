@@ -4,8 +4,9 @@ import os
 from typing import Any, List, Optional
 
 from ...core.interfaces.providers.i_article_search_provider import IArticleSearchProvider
-from ...core.queries.article_search_queries import ArticleSearchQuery, ArticleSearchResult
+from ...core.queries.article_search_queries import ArticleResult, ArticleSearchQuery, ArticleSearchResult
 from ...core.results.result import Result
+from ..url_safety import normalize_absolute_http_url
 
 # import environment variables from .env file
 from dotenv import load_dotenv
@@ -89,10 +90,33 @@ class GeminiArticleSearchProvider(IArticleSearchProvider):
                 response_json['robust_articles'] = response_json.pop('articles')
 
             article_result = ArticleSearchResult.from_dict(response_json)
+            usable_articles = []
+            seen = set()
+            omitted_count = 0
+            for article in article_result.articles:
+                try:
+                    link = normalize_absolute_http_url(article.link)
+                except ValueError:
+                    omitted_count += 1
+                    continue
+                key = link.lower().rstrip("/")
+                if key in seen:
+                    omitted_count += 1
+                    continue
+                seen.add(key)
+                usable_articles.append(ArticleResult(title=article.title, link=link))
+            article_result = ArticleSearchResult(
+                articles=usable_articles,
+                omitted_count=omitted_count,
+            )
             if len(article_result.articles) > query.max_results:
                 article_result = ArticleSearchResult(
-                    articles=article_result.articles[: query.max_results]
+                    articles=article_result.articles[: query.max_results],
+                    omitted_count=omitted_count + max(0, len(usable_articles) - query.max_results),
                 )
+
+            if not article_result.articles:
+                return Result.failure("No usable article URLs returned by search")
 
             return Result.success(article_result)
 

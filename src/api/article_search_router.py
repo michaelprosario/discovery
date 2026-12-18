@@ -27,6 +27,7 @@ class ArticleResponse(BaseModel):
 class ArticleSearchResponse(BaseModel):
     """Response model for article search results."""
     robust_articles: List[ArticleResponse] = Field(..., description="List of found articles")
+    omitted_count: int = Field(0, description="Number of unusable or duplicate results omitted")
 
 
 @router.post("/api/articles/search", response_model=ArticleSearchResponse)

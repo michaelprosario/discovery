@@ -38,6 +38,10 @@ This FastAPI-based application follows Clean Architecture principles, ensuring c
 - **AI-Driven Insights**: Generate summaries, blog posts, and research outputs using Google Gemini
 - **Question Answering**: Ask natural language questions and get AI-powered answers from your sources using RAG (Retrieval-Augmented Generation)
 
+Web article imports accept absolute HTTP(S) publisher URLs only. Discovery validates
+redirect destinations and blocks private, local, and unsupported targets before
+fetching, and reports safe failure categories for inaccessible or low-quality pages.
+
 **🛠️ Developer-First Design**
 - **Clean Architecture**: Framework-independent core business logic, fully testable
 - **RESTful API**: Comprehensive FastAPI backend with interactive documentation
