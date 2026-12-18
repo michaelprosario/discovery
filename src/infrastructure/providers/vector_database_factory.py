@@ -5,6 +5,13 @@ from typing import Optional
 from ...core.interfaces.providers.i_vector_database_provider import IVectorDatabaseProvider
 from .weaviate_vector_database_provider import WeaviateVectorDatabaseProvider
 from .chroma_vector_database_provider import ChromaVectorDatabaseProvider
+from .mongo_vector_database_provider import (
+    MongoVectorDatabaseProvider,
+    DEFAULT_CHUNK_COLLECTION,
+    DEFAULT_VECTOR_INDEX_NAME,
+)
+from .gemini_embedding_provider import GeminiEmbeddingProvider
+from ..database.mongo_connection import get_database
 
 
 def create_vector_database_provider() -> IVectorDatabaseProvider:
@@ -13,8 +20,14 @@ def create_vector_database_provider() -> IVectorDatabaseProvider:
 
     Reads VECTOR_DB_PROVIDER environment variable to determine which provider to use.
     Supported values:
-    - "weaviate" (default): Use WeaviateVectorDatabaseProvider
+    - "mongodb" (default): Use MongoVectorDatabaseProvider (MongoDB Vector Search)
+    - "weaviate": Use WeaviateVectorDatabaseProvider
     - "chroma": Use ChromaVectorDatabaseProvider
+
+    For MongoDB (shares the application database configured by MONGODB_URI / MONGODB_DATABASE):
+    - MONGODB_VECTOR_COLLECTION: Chunk collection (default: document_chunks)
+    - MONGODB_VECTOR_INDEX_NAME: Vector search index name (default: document_chunks_vector_index)
+    - EMBEDDING_MODEL / EMBEDDING_DIMENSIONS: Gemini embedding model and vector size
 
     For Weaviate:
     - WEAVIATE_URL: URL of the Weaviate instance (default: http://localhost:8080)
@@ -31,9 +44,17 @@ def create_vector_database_provider() -> IVectorDatabaseProvider:
     Raises:
         ValueError: If an unsupported provider type is specified
     """
-    provider_type = os.getenv("VECTOR_DB_PROVIDER", "weaviate").lower()
+    provider_type = get_vector_db_provider_type()
 
-    if provider_type == "weaviate":
+    if provider_type == "mongodb":
+        return MongoVectorDatabaseProvider(
+            database=get_database(),
+            embedding_provider=GeminiEmbeddingProvider(),
+            chunk_collection=os.getenv("MONGODB_VECTOR_COLLECTION", DEFAULT_CHUNK_COLLECTION),
+            index_name=os.getenv("MONGODB_VECTOR_INDEX_NAME", DEFAULT_VECTOR_INDEX_NAME),
+        )
+
+    elif provider_type == "weaviate":
         # Create Weaviate provider
         weaviate_url = os.getenv("WEAVIATE_URL", "http://localhost:8080")
         weaviate_key = os.getenv("WEAVIATE_KEY")
@@ -66,7 +87,7 @@ def create_vector_database_provider() -> IVectorDatabaseProvider:
     else:
         raise ValueError(
             f"Unsupported vector database provider: {provider_type}. "
-            f"Supported providers: 'weaviate', 'chroma'"
+            f"Supported providers: 'mongodb', 'weaviate', 'chroma'"
         )
 
 
@@ -75,6 +96,6 @@ def get_vector_db_provider_type() -> str:
     Get the configured vector database provider type.
 
     Returns:
-        str: The provider type ("weaviate" or "chroma")
+        str: The provider type ("mongodb", "weaviate" or "chroma")
     """
-    return os.getenv("VECTOR_DB_PROVIDER", "weaviate").lower()
+    return os.getenv("VECTOR_DB_PROVIDER", "mongodb").lower()

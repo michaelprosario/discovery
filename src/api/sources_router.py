@@ -50,19 +50,13 @@ def get_source_repository():
     """
     Dependency injection for ISourceRepository.
 
-    Creates a PostgresSourceRepository with a database session.
+    Creates a MongoSourceRepository bound to the shared MongoDB database.
     Uses FastAPI's dependency injection system.
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_source_repository import PostgresSourceRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_source_repository import MongoSourceRepository
 
-    # Get database session
-    db = next(get_db())
-    try:
-        repository = PostgresSourceRepository(db)
-        yield repository
-    finally:
-        db.close()
+    return MongoSourceRepository(get_database())
 
 
 from .notebooks_router import get_notebook_repository

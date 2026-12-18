@@ -59,14 +59,21 @@ app.include_router(mindmap_router)
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database on application startup."""
-    from ..infrastructure.database.connection import init_db
+    """Create MongoDB indexes on application startup."""
+    from ..infrastructure.database.mongo_connection import init_db
     try:
         init_db()
         print("✓ Database initialized successfully")
     except Exception as e:
         print(f"⚠️  Warning: Could not initialize database: {e}")
-        print("   Make sure PostgreSQL is running and DATABASE_URL is configured correctly")
+        print("   Make sure MongoDB is running and MONGODB_URI is configured correctly")
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Close the shared MongoDB client."""
+    from ..infrastructure.database.mongo_connection import close_client
+    close_client()
 
 
 @app.get("/")

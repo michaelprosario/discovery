@@ -1,6 +1,6 @@
 # Weaviate
 
-Weaviate is the default provider when `VECTOR_DB_PROVIDER` is not set.
+Weaviate is an optional provider. Set `VECTOR_DB_PROVIDER=weaviate` to use it (the default is `mongodb`).
 
 ## Configuration
 

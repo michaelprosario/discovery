@@ -26,10 +26,10 @@ from uuid import UUID
 # Add parent directory to path to import from src
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-from src.infrastructure.database.connection import SessionLocal
-from src.infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
-from src.infrastructure.repositories.postgres_source_repository import PostgresSourceRepository
-from src.infrastructure.providers.weaviate_vector_database_provider import WeaviateVectorDatabaseProvider
+from src.infrastructure.database.mongo_connection import get_database
+from src.infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
+from src.infrastructure.repositories.mongo_source_repository import MongoSourceRepository
+from src.infrastructure.providers.vector_database_factory import create_vector_database_provider
 from src.infrastructure.providers.simple_content_segmenter import SimpleContentSegmenter
 from src.core.services.vector_ingestion_service import VectorIngestionService
 from src.core.commands.vector_commands import IngestNotebookCommand
@@ -43,19 +43,16 @@ def create_services():
     Create and configure all required services with dependency injection.
 
     Returns:
-        tuple: (db_session, vector_ingestion_service, vector_db_provider)
+        tuple: (database, vector_ingestion_service, vector_db_provider)
     """
-    # Get database session
-    db = SessionLocal()
+    db = get_database()
 
     # Create repositories
-    notebook_repository = PostgresNotebookRepository(db)
-    source_repository = PostgresSourceRepository(db)
+    notebook_repository = MongoNotebookRepository(db)
+    source_repository = MongoSourceRepository(db)
 
-    # Create providers
-    weaviate_url = os.getenv("WEAVIATE_URL", "http://localhost:8080")
-    weaviate_key = os.getenv("WEAVIATE_KEY")
-    vector_db_provider = WeaviateVectorDatabaseProvider(url=weaviate_url, api_key=weaviate_key)
+    # Create providers (configured via VECTOR_DB_PROVIDER)
+    vector_db_provider = create_vector_database_provider()
     content_segmenter = SimpleContentSegmenter()
 
     # Create service with all dependencies
@@ -149,8 +146,6 @@ def ingest_notebook(
         # Cleanup
         if vector_db_provider:
             vector_db_provider.close()
-        if db:
-            db.close()
 
 def query_sample_vectors(
     notebook_id: UUID,
@@ -169,9 +164,7 @@ def query_sample_vectors(
 
     try:
         # Create minimal services for querying
-        weaviate_url = os.getenv("WEAVIATE_URL", "http://localhost:8080")
-        weaviate_key = os.getenv("WEAVIATE_KEY")
-        vector_db_provider = WeaviateVectorDatabaseProvider(url=weaviate_url, api_key=weaviate_key)
+        vector_db_provider = create_vector_database_provider()
 
         print(f"\n[*] Testing similarity search with query: '{sample_query}'")
         print()
@@ -222,34 +215,27 @@ def create_notebook_in_db(name: str, description: str, tags: list) -> UUID:
     Returns:
         UUID: The ID of the created notebook
     """
-    db = None
-    try:
-        db = SessionLocal()
-        notebook_repository = PostgresNotebookRepository(db)
+    notebook_repository = MongoNotebookRepository(get_database())
 
-        from src.core.commands.notebook_commands import CreateNotebookCommand
-        from src.core.services.notebook_management_service import NotebookManagementService
+    from src.core.commands.notebook_commands import CreateNotebookCommand
+    from src.core.services.notebook_management_service import NotebookManagementService
 
-        service = NotebookManagementService(notebook_repository)
-        command = CreateNotebookCommand(
-            name=name,
-            description=description,
-            tags=tags
-        )
+    service = NotebookManagementService(notebook_repository)
+    command = CreateNotebookCommand(
+        name=name,
+        description=description,
+        tags=tags
+    )
 
-        result = service.create_notebook(command)
+    result = service.create_notebook(command)
 
-        if result.is_failure:
-            raise Exception(f"Failed to create notebook: {result.error}")
+    if result.is_failure:
+        raise Exception(f"Failed to create notebook: {result.error}")
 
-        notebook_id = result.value.id
-        print(f"[SUCCESS] Created notebook: {name}")
-        print(f"          Notebook ID: {notebook_id}")
-        return notebook_id
-
-    finally:
-        if db:
-            db.close()
+    notebook_id = result.value.id
+    print(f"[SUCCESS] Created notebook: {name}")
+    print(f"          Notebook ID: {notebook_id}")
+    return notebook_id
 
 
 def add_sample_source(notebook_id: UUID, content: str, name: str) -> UUID:
@@ -264,74 +250,68 @@ def add_sample_source(notebook_id: UUID, content: str, name: str) -> UUID:
     Returns:
         UUID: The ID of the created source
     """
-    db = None
+    db = get_database()
+    source_repository = MongoSourceRepository(db)
+    notebook_repository = MongoNotebookRepository(db)
+
+    from src.infrastructure.providers.local_file_storage_provider import LocalFileStorageProvider
+    from src.infrastructure.providers.file_content_extraction_provider import FileContentExtractionProvider
+    from src.infrastructure.providers.http_web_fetch_provider import HttpWebFetchProvider
+    from src.core.commands.source_commands import ImportFileSourceCommand
+    from src.core.services.source_ingestion_service import SourceIngestionService
+    from src.core.value_objects.enums import FileType
+    import tempfile
+
+    # Create providers
+    file_storage_provider = LocalFileStorageProvider()
+    content_extraction_provider = FileContentExtractionProvider()
+    web_fetch_provider = HttpWebFetchProvider()
+
+    # Create service
+    service = SourceIngestionService(
+        source_repository=source_repository,
+        notebook_repository=notebook_repository,
+        file_storage_provider=file_storage_provider,
+        content_extraction_provider=content_extraction_provider,
+        web_fetch_provider=web_fetch_provider
+    )
+
+    # Create temporary text file
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as tmp_file:
+        tmp_file.write(content)
+        tmp_path = tmp_file.name
+
     try:
-        db = SessionLocal()
-        source_repository = PostgresSourceRepository(db)
-        notebook_repository = PostgresNotebookRepository(db)
+        # Read file content as bytes
+        with open(tmp_path, 'rb') as f:
+            file_content = f.read()
 
-        from src.infrastructure.providers.local_file_storage_provider import LocalFileStorageProvider
-        from src.infrastructure.providers.file_content_extraction_provider import FileContentExtractionProvider
-        from src.infrastructure.providers.http_web_fetch_provider import HttpWebFetchProvider
-        from src.core.commands.source_commands import ImportFileSourceCommand
-        from src.core.services.source_ingestion_service import SourceIngestionService
-        from src.core.value_objects.enums import FileType
-        import tempfile
-
-        # Create providers
-        file_storage_provider = LocalFileStorageProvider()
-        content_extraction_provider = FileContentExtractionProvider()
-        web_fetch_provider = HttpWebFetchProvider()
-
-        # Create service
-        service = SourceIngestionService(
-            source_repository=source_repository,
-            notebook_repository=notebook_repository,
-            file_storage_provider=file_storage_provider,
-            content_extraction_provider=content_extraction_provider,
-            web_fetch_provider=web_fetch_provider
+        # Create command
+        command = ImportFileSourceCommand(
+            notebook_id=notebook_id,
+            file_path=tmp_path,
+            file_name=f"{name}.txt",
+            file_type=FileType.TXT,
+            file_content=file_content,
+            metadata={}
         )
 
-        # Create temporary text file
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as tmp_file:
-            tmp_file.write(content)
-            tmp_path = tmp_file.name
+        # Import source
+        result = service.import_file_source(command)
 
-        try:
-            # Read file content as bytes
-            with open(tmp_path, 'rb') as f:
-                file_content = f.read()
+        if result.is_failure:
+            raise Exception(f"Failed to import source: {result.error}")
 
-            # Create command
-            command = ImportFileSourceCommand(
-                notebook_id=notebook_id,
-                file_path=tmp_path,
-                file_name=f"{name}.txt",
-                file_type=FileType.TXT,
-                file_content=file_content,
-                metadata={}
-            )
-
-            # Import source
-            result = service.import_file_source(command)
-
-            if result.is_failure:
-                raise Exception(f"Failed to import source: {result.error}")
-
-            source_id = result.value.id
-            print(f"[SUCCESS] Added source: {name}")
-            print(f"          Source ID: {source_id}")
-            print(f"          Content length: {len(content)} characters")
-            return source_id
-
-        finally:
-            # Clean up temp file
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+        source_id = result.value.id
+        print(f"[SUCCESS] Added source: {name}")
+        print(f"          Source ID: {source_id}")
+        print(f"          Content length: {len(content)} characters")
+        return source_id
 
     finally:
-        if db:
-            db.close()
+        # Clean up temp file
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 
 def main():

@@ -92,18 +92,17 @@ def get_vector_ingestion_service() -> VectorIngestionService:
 
     Creates service with required dependencies.
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
-    from ..infrastructure.repositories.postgres_source_repository import PostgresSourceRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
+    from ..infrastructure.repositories.mongo_source_repository import MongoSourceRepository
     from ..infrastructure.providers.vector_database_factory import create_vector_database_provider
     from ..infrastructure.providers.simple_content_segmenter import SimpleContentSegmenter
 
-    # Get database session
-    db = next(get_db())
+    db = get_database()
 
     # Create repositories
-    notebook_repository = PostgresNotebookRepository(db)
-    source_repository = PostgresSourceRepository(db)
+    notebook_repository = MongoNotebookRepository(db)
+    source_repository = MongoSourceRepository(db)
 
     # Create providers using factory
     vector_db_provider = create_vector_database_provider()
@@ -121,7 +120,6 @@ def get_vector_ingestion_service() -> VectorIngestionService:
         yield service
     finally:
         vector_db_provider.close()
-        db.close()
 
 
 def get_content_similarity_service() -> ContentSimilarityService:
@@ -130,15 +128,12 @@ def get_content_similarity_service() -> ContentSimilarityService:
 
     Creates service with required dependencies.
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
     from ..infrastructure.providers.vector_database_factory import create_vector_database_provider
 
-    # Get database session
-    db = next(get_db())
-
     # Create repository
-    notebook_repository = PostgresNotebookRepository(db)
+    notebook_repository = MongoNotebookRepository(get_database())
 
     # Create provider using factory
     vector_db_provider = create_vector_database_provider()
@@ -153,7 +148,6 @@ def get_content_similarity_service() -> ContentSimilarityService:
         yield service
     finally:
         vector_db_provider.close()
-        db.close()
 
 def get_collection_name(notebook) -> str:
     """
@@ -461,18 +455,14 @@ def create_collection(
     Raises:
         HTTPException: 404 if notebook not found, 500 if creation fails
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
     from ..infrastructure.providers.vector_database_factory import create_vector_database_provider
 
     # First verify that the notebook exists and is owned by the caller.
-    db = next(get_db())
-    try:
-        notebook_repository = PostgresNotebookRepository(db)
-        notebook = _get_owned_notebook_or_404(notebook_repository, notebook_id, current_user_email)
-        collection_name = get_collection_name(notebook)
-    finally:
-        db.close()
+    notebook_repository = MongoNotebookRepository(get_database())
+    notebook = _get_owned_notebook_or_404(notebook_repository, notebook_id, current_user_email)
+    collection_name = get_collection_name(notebook)
 
     # Create vector database provider using factory
     vector_db_provider = create_vector_database_provider()

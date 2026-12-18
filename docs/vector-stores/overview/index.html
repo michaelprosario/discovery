@@ -14,7 +14,7 @@
         <link rel="prev" href="../../cli/scripting/">
       
       
-        <link rel="next" href="../chroma/">
+        <link rel="next" href="../mongodb/">
       
       
         
@@ -1065,6 +1065,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../mongodb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../chroma/" class="md-nav__link">
         
   
@@ -1895,14 +1923,16 @@
 
 
 <h1 id="vector-stores-overview">Vector Stores Overview<a class="headerlink" href="#vector-stores-overview" title="Permanent link">&para;</a></h1>
-<p>Discovery supports two vector providers through a common interface:</p>
+<p>Discovery supports three vector providers through a common interface (<code>IVectorDatabaseProvider</code>):</p>
 <ul>
+<li><strong>MongoDB Vector Search</strong> (default)</li>
 <li>Weaviate</li>
 <li>ChromaDB</li>
 </ul>
 <p>Provider selection is controlled with environment variables and resolved via provider factory logic.</p>
 <p>See:</p>
 <ul>
+<li><a href="../mongodb/">MongoDB</a></li>
 <li><a href="../chroma/">Chroma</a></li>
 <li><a href="../weaviate/">Weaviate</a></li>
 <li><a href="../provider-selection/">Provider Selection</a></li>

@@ -1055,6 +1055,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../mongodb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../chroma/" class="md-nav__link">
         
   
@@ -1175,6 +1203,17 @@
     <span class="md-ellipsis">
       
         Selection Rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mongodb-mode-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB Mode Rules
       
     </span>
   </a>
@@ -1964,6 +2003,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mongodb-mode-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB Mode Rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#chroma-mode-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2009,8 +2059,15 @@
 <p>Discovery chooses the vector provider from <code>VECTOR_DB_PROVIDER</code>.</p>
 <h2 id="selection-rules">Selection Rules<a class="headerlink" href="#selection-rules" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>weaviate</code> (default) -&gt; Weaviate provider</li>
+<li><code>mongodb</code> (default) -&gt; MongoDB Vector Search provider (shares the application database)</li>
+<li><code>weaviate</code> -&gt; Weaviate provider</li>
 <li><code>chroma</code> -&gt; Chroma provider</li>
+</ul>
+<h2 id="mongodb-mode-rules">MongoDB Mode Rules<a class="headerlink" href="#mongodb-mode-rules" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Uses <code>MONGODB_URI</code> / <code>MONGODB_DATABASE</code>, the same database as the application data.</li>
+<li>Requires MongoDB Atlas or the <code>mongodb-atlas-local</code> image (vector search indexes).</li>
+<li>Requires a Gemini API key for embeddings (<code>EMBEDDING_MODEL</code>, <code>EMBEDDING_DIMENSIONS</code>).</li>
 </ul>
 <h2 id="chroma-mode-rules">Chroma Mode Rules<a class="headerlink" href="#chroma-mode-rules" title="Permanent link">&para;</a></h2>
 <p>When using Chroma:</p>
@@ -2019,7 +2076,10 @@
 <li>If <code>CHROMA_HOST</code> is not set, Discovery uses persistent local mode and <code>CHROMA_PERSIST_DIR</code>.</li>
 </ul>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="c1"># Weaviate</span>
+<div class="highlight"><pre><span></span><code><span class="c1"># MongoDB (default)</span>
+<span class="nv">VECTOR_DB_PROVIDER</span><span class="o">=</span>mongodb
+
+<span class="c1"># Weaviate</span>
 <span class="nv">VECTOR_DB_PROVIDER</span><span class="o">=</span>weaviate
 
 <span class="c1"># Chroma local persistent</span>

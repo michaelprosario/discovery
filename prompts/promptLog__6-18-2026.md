@@ -284,3 +284,30 @@ Make sure to include good details on using  the following elements
 Think about this project and implementation with MkDocs
 
 Document in docsPlan.md
+
+===
+
+12/17/2026
+
+Think about the following requirements.
+
+- We will pivot the backend server to use mongodb
+    - remove implementation details for postgres
+    - add infra for running the system on mongodb
+    - add docker compose file to start a mongodb instance for local testing
+    - adjust rag db operations to leverage mongodb vector db features
+    - Update README.md
+    - Update Docs
+    
+Document detailed tech plan in mongoPivotTechSpec.md
+
+
+===
+
+Given
+- I am using the view output screen
+When
+- I click "Export"
+Then
+- The system enables me to download the output markdown 
+

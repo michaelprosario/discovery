@@ -13,8 +13,6 @@ ENV PYTHONUNBUFFERED=1 \
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     gcc \
-    postgresql-client \
-    libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy dependency files
@@ -26,7 +24,6 @@ RUN pip install --upgrade pip && \
 
 # Copy application code
 COPY src/ ./src/
-COPY alembic.ini ./
 COPY storage/ ./storage/
 
 # Create storage directory if it doesn't exist
