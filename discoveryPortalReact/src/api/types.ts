@@ -214,4 +214,5 @@ export interface ArticleResult {
 
 export interface ArticleSearchResponse {
   robust_articles: ArticleResult[];
+  omitted_count?: number;
 }

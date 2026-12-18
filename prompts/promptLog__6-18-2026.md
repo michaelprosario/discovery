@@ -311,3 +311,6 @@ When
 Then
 - The system enables me to download the output markdown 
 
+====
+
+Think about ways we can improve article ingestion via search.

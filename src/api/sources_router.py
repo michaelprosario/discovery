@@ -66,10 +66,10 @@ def get_web_fetch_provider():
     """
     Dependency injection for IWebFetchProvider.
 
-    Creates a Newspaper3kWebFetchProvider instance for improved article extraction.
+    Creates the controlled HttpWebFetchProvider instance for guarded fetching and extraction.
     """
-    from ..infrastructure.providers.newspaper_web_fetch_provider import Newspaper3kWebFetchProvider
-    return Newspaper3kWebFetchProvider()
+    from ..infrastructure.providers.http_web_fetch_provider import HttpWebFetchProvider
+    return HttpWebFetchProvider()
 
 
 def get_content_extraction_provider():
@@ -253,12 +253,12 @@ def import_file_source(
         elif "not found" in result.error.lower():
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error": result.error}
+                detail={"error": result.error, "category": getattr(result, "failure_category", None) or "not_found", "retryable": result.retryable}
             )
         elif "duplicate" in result.error.lower() or "already exists" in result.error.lower():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail={"error": result.error}
+                detail={"error": result.error, "category": "duplicate", "retryable": False}
             )
         else:
             raise HTTPException(
@@ -323,6 +323,8 @@ def import_url_source(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
                     "error": result.error,
+                    "category": "duplicate",
+                    "retryable": False,
                     "validation_errors": [
                         ValidationErrorDetail(
                             field=err.field,
@@ -336,17 +338,21 @@ def import_url_source(
         elif "not found" in result.error.lower():
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error": result.error}
+                detail={"error": result.error, "category": getattr(result, "failure_category", None) or "not_found", "retryable": result.retryable}
             )
         elif "duplicate" in result.error.lower() or "already exists" in result.error.lower():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail={"error": result.error}
+                detail={"error": result.error, "category": "duplicate", "retryable": False}
             )
         else:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"error": result.error}
+                detail={
+                    "error": result.error,
+                    "category": getattr(result, "failure_category", None) or "extraction_failed",
+                    "retryable": result.retryable,
+                }
             )
 
     return to_source_response(result.value)
@@ -934,7 +940,9 @@ def add_sources_by_search(
                     url=article.link,
                     source_id=import_result.value.id,
                     success=True,
-                    error=None
+                    error=None,
+                    category=None,
+                    retryable=False,
                 ))
                 total_added += 1
             else:
@@ -943,7 +951,9 @@ def add_sources_by_search(
                     url=article.link,
                     source_id=None,
                     success=False,
-                    error=import_result.error
+                    error=import_result.error,
+                    category=getattr(import_result, "failure_category", None) or ("duplicate" if "duplicate" in (import_result.error or "").lower() else "extraction_failed"),
+                    retryable=getattr(import_result, "retryable", False),
                 ))
 
         except Exception as e:
@@ -952,7 +962,9 @@ def add_sources_by_search(
                 url=article.link,
                 source_id=None,
                 success=False,
-                error=str(e)
+                error=str(e),
+                category="cancelled" if "cancel" in str(e).lower() else "extraction_failed",
+                retryable=False,
             ))
 
     return AddSourcesBySearchResponse(

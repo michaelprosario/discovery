@@ -202,20 +202,26 @@ class SourceIngestionService:
         else:
             fetch_result = self._web_fetch_provider.fetch_url(command.url)
         if fetch_result.is_failure:
-            return Result.failure(f"Failed to fetch URL: {fetch_result.error}")
+            return Result.failure(
+                f"Failed to fetch URL: {fetch_result.error}",
+                getattr(fetch_result, "failure_category", None),
+                getattr(fetch_result, "retryable", False),
+            )
 
         web_content = fetch_result.value
+        citation_url = web_content.metadata.get("final_url") if web_content.metadata else None
+        citation_url = citation_url or command.url
 
         # Determine name (use provided title or extracted title)
         name = command.title if command.title else web_content.title
         if not name:
-            name = command.url  # Fallback to URL
+            name = citation_url
 
         # Create source entity (with validation)
         create_result = Source.create_url_source(
             notebook_id=command.notebook_id,
             name=name,
-            url=command.url,
+            url=citation_url,
             content=web_content.text,
             created_by=command.created_by,
             metadata=web_content.metadata
@@ -242,7 +248,7 @@ class SourceIngestionService:
                 ValidationError(
                     field="url",
                     message=f"A source with identical content already exists: '{duplicate_result.value.name}'",
-                    code="DUPLICATE_CONTENT"
+                    code="duplicate"
                 )
             ])
 

@@ -1,6 +1,5 @@
 """DuckDuckGo search provider for article search - direct web search without AI."""
 from typing import List
-import re
 
 from ...core.interfaces.providers.i_article_search_provider import IArticleSearchProvider
 from ...core.queries.article_search_queries import (
@@ -9,6 +8,7 @@ from ...core.queries.article_search_queries import (
     ArticleResult,
 )
 from ...core.results.result import Result
+from ..url_safety import normalize_absolute_http_url
 
 try:
     from ddgs import DDGS
@@ -91,13 +91,14 @@ class DuckDuckGoArticleSearchProvider(IArticleSearchProvider):
 
             # Filter and convert results to ArticleResult objects
             articles = self._filter_and_convert_results(results, query.max_results)
+            omitted = getattr(self, "_last_omitted_count", 0)
 
             if not articles:
                 return Result.failure(
                     "No suitable articles found after filtering low-quality sources"
                 )
 
-            article_result = ArticleSearchResult(articles=articles)
+            article_result = ArticleSearchResult(articles=articles, omitted_count=omitted)
             return Result.success(article_result)
 
         except Exception as e:
@@ -147,6 +148,9 @@ class DuckDuckGoArticleSearchProvider(IArticleSearchProvider):
             List of filtered ArticleResult objects
         """
         articles = []
+        omitted = 0
+        seen = set()
+        self._last_omitted_count = 0
 
         # Domains to exclude (low-quality or non-article sources)
         excluded_domains = {
@@ -185,21 +189,38 @@ class DuckDuckGoArticleSearchProvider(IArticleSearchProvider):
             title = result.get("title", "")
 
             if not url or not title:
+                omitted += 1
+                continue
+
+            try:
+                url = normalize_absolute_http_url(url)
+            except ValueError:
+                omitted += 1
                 continue
 
             # Check if domain is excluded
             domain = self._extract_domain(url)
-            if any(excluded in domain.lower() for excluded in excluded_domains):
+            hostname = domain.lower().removeprefix("www.")
+            if any(hostname == excluded or hostname.endswith("." + excluded) for excluded in excluded_domains):
+                omitted += 1
                 continue
 
             # Check if title contains excluded keywords
             title_lower = title.lower()
             if any(keyword in title_lower for keyword in excluded_title_keywords):
+                omitted += 1
                 continue
 
             # Check if URL looks like a valid article
             if not self._is_valid_article_url(url):
+                omitted += 1
                 continue
+
+            destination_key = url.lower().rstrip("/")
+            if destination_key in seen:
+                omitted += 1
+                continue
+            seen.add(destination_key)
 
             # Add the article
             articles.append(ArticleResult(title=title, link=url))
@@ -208,6 +229,7 @@ class DuckDuckGoArticleSearchProvider(IArticleSearchProvider):
             if len(articles) >= max_results:
                 break
 
+        self._last_omitted_count = omitted
         return articles
 
     def _extract_domain(self, url: str) -> str:
@@ -220,11 +242,10 @@ class DuckDuckGoArticleSearchProvider(IArticleSearchProvider):
         Returns:
             Domain name
         """
-        # Simple regex to extract domain
-        match = re.search(r"https?://(?:www\.)?([^/]+)", url)
-        if match:
-            return match.group(1)
-        return ""
+        try:
+            return normalize_absolute_http_url(url).split("://", 1)[1].split("/", 1)[0].lower()
+        except ValueError:
+            return ""
 
     def _is_valid_article_url(self, url: str) -> bool:
         """
@@ -241,6 +262,11 @@ class DuckDuckGoArticleSearchProvider(IArticleSearchProvider):
         Returns:
             True if URL appears to be an article
         """
+        try:
+            url = normalize_absolute_http_url(url)
+        except ValueError:
+            return False
+
         url_lower = url.lower()
 
         # Exclude file extensions that are not articles

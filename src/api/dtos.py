@@ -255,6 +255,8 @@ class AddSourcesBySearchResult(BaseModel):
     source_id: Optional[UUID] = Field(None, description="Created source ID (if successful)")
     success: bool = Field(..., description="Whether the source was added successfully")
     error: Optional[str] = Field(None, description="Error message if failed")
+    category: Optional[str] = Field(None, description="Stable failure category")
+    retryable: bool = Field(False, description="Whether retry may succeed")
 
 
 class AddSourcesBySearchResponse(BaseModel):

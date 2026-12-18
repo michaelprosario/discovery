@@ -38,6 +38,19 @@ export function IngestReport({
                 {f.link}
               </a>
               <div className={styles.reason}>Reason: {f.reason}</div>
+              {f.category && f.category !== 'cancelled' && (
+                <div className={styles.reason}>
+                  {f.category === 'access_denied'
+                    ? 'Access requires manual use. Open the publisher or use the text/file import.'
+                    : f.category === 'duplicate'
+                      ? 'This content is already in the notebook.'
+                      : f.category === 'low_quality'
+                        ? 'The page did not contain enough usable article text.'
+                        : f.retryable
+                          ? 'Temporary problem; this item may be retried.'
+                          : 'This link is not usable as an article source.'}
+                </div>
+              )}
             </div>
           ))}
         </div>
