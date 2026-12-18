@@ -19,6 +19,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!discoveryPortalReact/src/lib/
 lib64/
 parts/
 sdist/

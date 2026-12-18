@@ -5,6 +5,7 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { Markdown } from '../components/Markdown';
 import { ReadAloud } from '../components/ReadAloud';
 import { CopyButton } from '../components/CopyButton';
+import { ExportButton } from '../components/ExportButton';
 
 
 export function ViewOutputPage() {
@@ -31,6 +32,7 @@ export function ViewOutputPage() {
         <div className="row" style={{ flexShrink: 0, gap: '0.5rem' }}>
           <ReadAloud content={output.content} />
           <CopyButton content={output.content} />
+          <ExportButton content={output.content} title={output.title} />
         </div>
       </div>
 
