@@ -62,8 +62,8 @@ scripts/
 # Tests
 tests/
 
-# Postgres and Weaviate compose files
-pgDockerCompose/
+# Local infrastructure compose files
+mongoDockerCompose/
 weaviateDockerCompose/
 
 # Other

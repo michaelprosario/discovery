@@ -40,47 +40,32 @@ def get_output_repository():
     """
     Dependency injection for IOutputRepository.
 
-    Creates a PostgresOutputRepository with a database session.
+    Creates a MongoOutputRepository bound to the shared MongoDB database.
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_output_repository import PostgresOutputRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_output_repository import MongoOutputRepository
 
-    db = next(get_db())
-    try:
-        repository = PostgresOutputRepository(db)
-        yield repository
-    finally:
-        db.close()
+    return MongoOutputRepository(get_database())
 
 
 def get_notebook_repository():
     """
     Dependency injection for INotebookRepository.
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
 
-    db = next(get_db())
-    try:
-        repository = PostgresNotebookRepository(db)
-        yield repository
-    finally:
-        db.close()
+    return MongoNotebookRepository(get_database())
 
 
 def get_source_repository():
     """
     Dependency injection for ISourceRepository.
     """
-    from ..infrastructure.database.connection import get_db
-    from ..infrastructure.repositories.postgres_source_repository import PostgresSourceRepository
+    from ..infrastructure.database.mongo_connection import get_database
+    from ..infrastructure.repositories.mongo_source_repository import MongoSourceRepository
 
-    db = next(get_db())
-    try:
-        repository = PostgresSourceRepository(db)
-        yield repository
-    finally:
-        db.close()
+    return MongoSourceRepository(get_database())
 
 
 def get_llm_provider():

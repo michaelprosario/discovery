@@ -11,8 +11,8 @@ from .auth.authorization import require_resource_owner_or_fail
 from ..core.services.qa_rag_service import QaRagService
 from ..core.commands.qa_commands import AskQuestionCommand
 from ..core.interfaces.providers.i_llm_provider import LlmGenerationParameters
-from ..infrastructure.database.connection import get_db
-from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
+from ..infrastructure.database.mongo_connection import get_database
+from ..infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
 from ..infrastructure.providers.vector_database_factory import create_vector_database_provider
 from ..infrastructure.providers.gemini_llm_provider import GeminiLlmProvider
 from .dtos import ErrorResponse
@@ -58,8 +58,8 @@ class QaHealthResponse(BaseModel):
 
 
 # Dependency injection functions
-def get_notebook_repository(db = Depends(get_db)):
-    return PostgresNotebookRepository(db)
+def get_notebook_repository():
+    return MongoNotebookRepository(get_database())
 
 def get_vector_db_provider():
     """Get configured vector database provider using factory."""
@@ -244,14 +244,13 @@ def get_qa_health(
         model_info_result = service._llm_provider.get_model_info()
         llm_model = model_info_result.value.get("name", "unknown") if model_info_result.is_success else "error"
         
-        # Check vector database (simple health check)
-        vector_status = "connected"
+        # Check vector database connectivity with a cheap, provider-agnostic call
+        vector_status = "disconnected"
         try:
-            # Try a simple operation to check connectivity - just check if we can connect
-            client = service._vector_db_provider._get_client()
-            collections = client.collections.list_all()
-            vector_status = "connected"
-        except:
+            exists_result = service._vector_db_provider.collection_exists("health_check")
+            if exists_result.is_success:
+                vector_status = "connected"
+        except Exception:
             vector_status = "disconnected"
 
         return QaHealthResponse(

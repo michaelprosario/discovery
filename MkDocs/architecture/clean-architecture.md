@@ -6,7 +6,7 @@ Discovery follows a layered architecture that keeps business logic independent f
 
 - API layer: FastAPI routers, request/response contracts.
 - Core layer: entities, use cases, service orchestration, interfaces.
-- Infrastructure layer: DB repositories, vector providers, external integrations.
+- Infrastructure layer: MongoDB repositories, vector providers (MongoDB Vector Search by default), embedding providers, external integrations.
 
 ## Dependency Rule
 

@@ -1050,6 +1050,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../vector-stores/mongodb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../vector-stores/chroma/" class="md-nav__link">
         
   
@@ -1876,10 +1904,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#should-i-use-chroma-or-weaviate" class="md-nav__link">
+  <a href="#should-i-use-mongodb-chroma-or-weaviate-for-vectors" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Should I use Chroma or Weaviate?
+        Should I use MongoDB, Chroma or Weaviate for vectors?
       
     </span>
   </a>
@@ -1981,10 +2009,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#should-i-use-chroma-or-weaviate" class="md-nav__link">
+  <a href="#should-i-use-mongodb-chroma-or-weaviate-for-vectors" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Should I use Chroma or Weaviate?
+        Should I use MongoDB, Chroma or Weaviate for vectors?
       
     </span>
   </a>
@@ -2033,16 +2061,17 @@
 <li>Confirm vectors were ingested.</li>
 <li>Confirm vector provider configuration is valid.</li>
 </ul>
-<h2 id="should-i-use-chroma-or-weaviate">Should I use Chroma or Weaviate?<a class="headerlink" href="#should-i-use-chroma-or-weaviate" title="Permanent link">&para;</a></h2>
+<h2 id="should-i-use-mongodb-chroma-or-weaviate-for-vectors">Should I use MongoDB, Chroma or Weaviate for vectors?<a class="headerlink" href="#should-i-use-mongodb-chroma-or-weaviate-for-vectors" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Use Chroma for simple local development and low setup overhead.</li>
+<li>Use MongoDB (default) so records and vectors live in one database with no extra service. It needs MongoDB Atlas or the <code>mongodb-atlas-local</code> image.</li>
+<li>Use Chroma for simple local development without MongoDB vector search.</li>
 <li>Use Weaviate when you need a dedicated vector service and richer scale options.</li>
 </ul>
 <h2 id="how-do-i-reset-local-development-state">How do I reset local development state?<a class="headerlink" href="#how-do-i-reset-local-development-state" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Stop local services.</li>
-<li>Reset or recreate Postgres container data.</li>
-<li>Clear <code>chroma_data</code> only if you intentionally want to drop vector state.</li>
+<li>Recreate the MongoDB container data: <code>docker compose -f mongoDockerCompose/docker-compose.yaml down -v</code>, or run <code>uv run python -m src.infrastructure.database.init_db --reset</code>.</li>
+<li>Clear <code>chroma_data</code> only if you intentionally want to drop vector state (Chroma provider).</li>
 </ul>
 
 

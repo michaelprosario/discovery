@@ -12,30 +12,32 @@ To include docs tooling as well:
 uv sync --extra docs
 ```
 
-## Start PostgreSQL
+## Start MongoDB
+
+The compose file runs the MongoDB Atlas Local image, which includes the vector search engine used for RAG:
 
 ```bash
-docker-compose -f pgDockerCompose/docker-compose.yaml up -d
+docker compose -f mongoDockerCompose/docker-compose.yaml up -d
 ```
+
+There are no migrations. Collections are created on first write and indexes are created automatically when the API starts (or run `uv run python -m src.infrastructure.database.init_db`).
 
 ## Choose A Vector Store
 
-You can use either Weaviate or Chroma.
+MongoDB Vector Search is the default and needs no extra service. Weaviate and Chroma remain available as alternatives.
 
-### Option A: Weaviate
+### Option A: MongoDB (default)
+
+Nothing else to start. See [MongoDB vector store](../vector-stores/mongodb.md).
+
+### Option B: Weaviate
 
 ```bash
-docker-compose -f weaviateDockerCompose/docker-compose.yaml up -d
+docker compose -f weaviateDockerCompose/docker-compose.yaml up -d
 ```
 
-### Option B: Chroma (persistent local mode)
+### Option C: Chroma (persistent local mode)
 
 No additional container is required for local persistent mode if configured with `CHROMA_PERSIST_DIR`.
-
-## Run Migrations
-
-```bash
-uv run alembic upgrade head
-```
 
 Next: [Configuration](configuration.md)

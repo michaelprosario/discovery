@@ -14,8 +14,8 @@ from ..core.interfaces.providers.i_vector_database_provider import IVectorDataba
 from ..core.interfaces.providers.i_llm_provider import ILlmProvider, LlmGenerationParameters
 from ..core.commands.mindmap_commands import GenerateMindMapCommand
 from .dtos import ErrorResponse
-from ..infrastructure.database.connection import get_db
-from ..infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
+from ..infrastructure.database.mongo_connection import get_database
+from ..infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
 from ..infrastructure.providers.vector_database_factory import create_vector_database_provider
 from ..infrastructure.providers.gemini_llm_provider import GeminiLlmProvider
 
@@ -90,8 +90,8 @@ class MindMapResponse(BaseModel):
 
 
 # Dependency injection
-def get_notebook_repository(db = Depends(get_db)):
-    return PostgresNotebookRepository(db)
+def get_notebook_repository():
+    return MongoNotebookRepository(get_database())
 
 def get_vector_db_provider():
     """Get configured vector database provider using factory."""
@@ -227,12 +227,8 @@ def get_mindmap_viewer(
     Returns:
         HTML page with mind map viewer
     """
-    db = next(get_db())
-    try:
-        notebook_repo = PostgresNotebookRepository(db)
-        _get_owned_notebook_or_404(notebook_repo, notebook_id, current_user_email)
-    finally:
-        db.close()
+    notebook_repo = MongoNotebookRepository(get_database())
+    _get_owned_notebook_or_404(notebook_repo, notebook_id, current_user_email)
 
     html_content = f"""<!DOCTYPE html>
 <html lang="en">

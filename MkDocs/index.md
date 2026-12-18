@@ -6,9 +6,9 @@ Discovery is a local-first research system inspired by NotebookLM. It helps you 
 
 - API backend: FastAPI
 - Core design: Clean Architecture
-- Vector stores: Weaviate and ChromaDB
+- Vector stores: MongoDB Vector Search (default), Weaviate, and ChromaDB
 - CLI: Typer-based `discovery` command
-- Storage: PostgreSQL for records, vector DB for semantic retrieval
+- Storage: MongoDB for records and (by default) vectors
 
 ## Primary Workflows
 
@@ -22,7 +22,7 @@ Discovery is a local-first research system inspired by NotebookLM. It helps you 
 
 - New users: [Getting Started](getting-started/prerequisites.md)
 - Terminal-first usage: [CLI Guide](cli/overview.md)
-- Vector setup: [Chroma Guide](vector-stores/chroma.md)
+- Vector setup: [MongoDB Vector Store](vector-stores/mongodb.md)
 - System design: [Architecture](architecture/clean-architecture.md)
 - Endpoints: [API Reference](api/overview.md)
 - Contribution process: [Contributing](contributing/contribution-guidelines.md)

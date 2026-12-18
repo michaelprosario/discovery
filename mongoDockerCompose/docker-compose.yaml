@@ -1,0 +1,41 @@
+# MongoDB for local development and testing.
+#
+# Uses the MongoDB Atlas Local image, which bundles mongod + mongot so that
+# Atlas Vector Search ($vectorSearch) works locally. A plain `mongo` image
+# does NOT support vector search indexes.
+#
+# Start:   docker compose -f mongoDockerCompose/docker-compose.yaml up -d
+# Stop:    docker compose -f mongoDockerCompose/docker-compose.yaml down
+# Reset:   docker compose -f mongoDockerCompose/docker-compose.yaml down -v
+#
+# Connection string for the app (running on the host):
+#   MONGODB_URI=mongodb://localhost:27017/?directConnection=true
+
+services:
+  mongodb:
+    container_name: discovery_mongodb
+    image: mongodb/mongodb-atlas-local:${MONGODB_IMAGE_TAG:-8.0}
+    hostname: mongodb
+    # Authentication is intentionally disabled for local testing only.
+    # Do not expose this container beyond localhost.
+    environment:
+      MONGOT_LOG_FILE: /dev/null
+      RUNNER_LOG_FILE: /dev/null
+    ports:
+      - "${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+      - mongodb_mongot:/data/mongot
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  mongodb_mongot:

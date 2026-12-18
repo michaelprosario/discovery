@@ -1,16 +1,44 @@
 services:
 
+  mongodb:
+    image: mongodb/mongodb-atlas-local:${MONGODB_IMAGE_TAG:-8.0}
+    container_name: discovery_mongodb
+    hostname: mongodb
+    environment:
+      MONGOT_LOG_FILE: /dev/null
+      RUNNER_LOG_FILE: /dev/null
+    ports:
+      - "${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+      - mongodb_mongot:/data/mongot
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: discovery_api
+    depends_on:
+      mongodb:
+        condition: service_healthy
     environment:
-      # Database connection
-      DATABASE_URL: postgresql://postgres:Foobar321@postgres:5432/postgres
-      # Weaviate configuration
-      WEAVIATE_URL: ${WEAVIATE_URL}
-      WEAVIATE_KEY: ${WEAVIATE_KEY}
+      # Database connection (service name resolves on the compose network)
+      MONGODB_URI: mongodb://mongodb:27017/?directConnection=true
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-discovery}
+      # Vector search (MongoDB Atlas Vector Search + Gemini embeddings)
+      VECTOR_DB_PROVIDER: mongodb
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-768}
+      # Auth
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       # API keys
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GOOGLE_CUSTOM_SEARCH_API_KEY: ${GOOGLE_CUSTOM_SEARCH_API_KEY}
@@ -19,13 +47,9 @@ services:
       - "8000:8000"
     volumes:
       - ./storage:/app/storage
-    networks:
-      - postgres
     restart: unless-stopped
 
-networks:
-  postgres:
-    external: true
-
 volumes:
-  postgres_data:
+  mongodb_data:
+  mongodb_config:
+  mongodb_mongot:

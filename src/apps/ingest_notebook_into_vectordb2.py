@@ -23,10 +23,10 @@ from uuid import UUID
 # Add parent directory to path to import from src
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-from src.infrastructure.database.connection import SessionLocal
-from src.infrastructure.repositories.postgres_notebook_repository import PostgresNotebookRepository
-from src.infrastructure.repositories.postgres_source_repository import PostgresSourceRepository
-from src.infrastructure.providers.weaviate_vector_database_provider import WeaviateVectorDatabaseProvider
+from src.infrastructure.database.mongo_connection import get_database
+from src.infrastructure.repositories.mongo_notebook_repository import MongoNotebookRepository
+from src.infrastructure.repositories.mongo_source_repository import MongoSourceRepository
+from src.infrastructure.providers.vector_database_factory import create_vector_database_provider
 from src.infrastructure.providers.simple_content_segmenter import SimpleContentSegmenter
 from src.core.services.vector_ingestion_service import VectorIngestionService
 from src.core.commands.vector_commands import IngestNotebookCommand
@@ -49,42 +49,35 @@ def create_notebook_with_guid() -> UUID:
     Returns:
         UUID: The ID of the created notebook
     """
-    db = None
-    try:
-        db = SessionLocal()
-        notebook_repository = PostgresNotebookRepository(db)
+    notebook_repository = MongoNotebookRepository(get_database())
 
-        from src.core.commands.notebook_commands import CreateNotebookCommand
-        from src.core.services.notebook_management_service import NotebookManagementService
+    from src.core.commands.notebook_commands import CreateNotebookCommand
+    from src.core.services.notebook_management_service import NotebookManagementService
 
-        # Generate GUID for notebook name
-        notebook_guid = str(uuid.uuid4())
+    # Generate GUID for notebook name
+    notebook_guid = str(uuid.uuid4())
 
-        service = NotebookManagementService(notebook_repository)
-        command = CreateNotebookCommand(
-            name=notebook_guid,
-            description="Ben Franklin Autobiography - Project Gutenberg",
-            tags=["ben_franklin", "autobiography", "demo", "gutenberg"]
-        )
+    service = NotebookManagementService(notebook_repository)
+    command = CreateNotebookCommand(
+        name=notebook_guid,
+        description="Ben Franklin Autobiography - Project Gutenberg",
+        tags=["ben_franklin", "autobiography", "demo", "gutenberg"]
+    )
 
-        result = service.create_notebook(command)
+    result = service.create_notebook(command)
 
-        if result.is_failure:
-            raise Exception(f"Failed to create notebook: {result.error}")
+    if result.is_failure:
+        raise Exception(f"Failed to create notebook: {result.error}")
 
-        notebook_id = result.value.id
-        print(f"[SUCCESS] Created notebook with GUID name")
-        print(f"          Notebook Name: {notebook_guid}")
-        print(f"          Notebook ID: {notebook_id}")
-        print(f"          Description: Ben Franklin Autobiography - Project Gutenberg")
-        print(f"          Tags: ben_franklin, autobiography, demo, gutenberg")
-        print()
+    notebook_id = result.value.id
+    print(f"[SUCCESS] Created notebook with GUID name")
+    print(f"          Notebook Name: {notebook_guid}")
+    print(f"          Notebook ID: {notebook_id}")
+    print(f"          Description: Ben Franklin Autobiography - Project Gutenberg")
+    print(f"          Tags: ben_franklin, autobiography, demo, gutenberg")
+    print()
 
-        return notebook_id
-
-    finally:
-        if db:
-            db.close()
+    return notebook_id
 
 
 def import_gutenberg_source(notebook_id: UUID, url: str) -> UUID:
@@ -98,62 +91,56 @@ def import_gutenberg_source(notebook_id: UUID, url: str) -> UUID:
     Returns:
         UUID: The ID of the created source
     """
-    db = None
-    try:
-        db = SessionLocal()
-        source_repository = PostgresSourceRepository(db)
-        notebook_repository = PostgresNotebookRepository(db)
+    db = get_database()
+    source_repository = MongoSourceRepository(db)
+    notebook_repository = MongoNotebookRepository(db)
 
-        from src.infrastructure.providers.local_file_storage_provider import LocalFileStorageProvider
-        from src.infrastructure.providers.file_content_extraction_provider import FileContentExtractionProvider
-        from src.infrastructure.providers.http_web_fetch_provider import HttpWebFetchProvider
-        from src.core.commands.source_commands import ImportUrlSourceCommand
-        from src.core.services.source_ingestion_service import SourceIngestionService
+    from src.infrastructure.providers.local_file_storage_provider import LocalFileStorageProvider
+    from src.infrastructure.providers.file_content_extraction_provider import FileContentExtractionProvider
+    from src.infrastructure.providers.http_web_fetch_provider import HttpWebFetchProvider
+    from src.core.commands.source_commands import ImportUrlSourceCommand
+    from src.core.services.source_ingestion_service import SourceIngestionService
 
-        # Create providers
-        file_storage_provider = LocalFileStorageProvider()
-        content_extraction_provider = FileContentExtractionProvider()
-        web_fetch_provider = HttpWebFetchProvider()
+    # Create providers
+    file_storage_provider = LocalFileStorageProvider()
+    content_extraction_provider = FileContentExtractionProvider()
+    web_fetch_provider = HttpWebFetchProvider()
 
-        # Create service
-        service = SourceIngestionService(
-            source_repository=source_repository,
-            notebook_repository=notebook_repository,
-            file_storage_provider=file_storage_provider,
-            content_extraction_provider=content_extraction_provider,
-            web_fetch_provider=web_fetch_provider
-        )
+    # Create service
+    service = SourceIngestionService(
+        source_repository=source_repository,
+        notebook_repository=notebook_repository,
+        file_storage_provider=file_storage_provider,
+        content_extraction_provider=content_extraction_provider,
+        web_fetch_provider=web_fetch_provider
+    )
 
-        print(f"[*] Importing source from: {url}")
-        print(f"    This may take a moment...")
+    print(f"[*] Importing source from: {url}")
+    print(f"    This may take a moment...")
 
-        # Create command
-        command = ImportUrlSourceCommand(
-            notebook_id=notebook_id,
-            url=url,
-            title="The Autobiography of Benjamin Franklin"
-        )
+    # Create command
+    command = ImportUrlSourceCommand(
+        notebook_id=notebook_id,
+        url=url,
+        title="The Autobiography of Benjamin Franklin"
+    )
 
-        # Import source
-        result = service.import_url_source(command)
+    # Import source
+    result = service.import_url_source(command)
 
-        if result.is_failure:
-            raise Exception(f"Failed to import source: {result.error}")
+    if result.is_failure:
+        raise Exception(f"Failed to import source: {result.error}")
 
-        source = result.value
-        source_id = source.id
-        print(f"[SUCCESS] Imported source: {source.name}")
-        print(f"          Source ID: {source_id}")
-        print(f"          Source Type: {source.source_type}")
-        if source.extracted_text:
-            print(f"          Content length: {len(source.extracted_text)} characters")
-        print()
+    source = result.value
+    source_id = source.id
+    print(f"[SUCCESS] Imported source: {source.name}")
+    print(f"          Source ID: {source_id}")
+    print(f"          Source Type: {source.source_type}")
+    if source.extracted_text:
+        print(f"          Content length: {len(source.extracted_text)} characters")
+    print()
 
-        return source_id
-
-    finally:
-        if db:
-            db.close()
+    return source_id
 
 
 def ingest_notebook(
@@ -174,21 +161,17 @@ def ingest_notebook(
     Returns:
         int: Number of chunks ingested
     """
-    db = None
     vector_db_provider = None
 
     try:
-        # Get database session
-        db = SessionLocal()
+        db = get_database()
 
         # Create repositories
-        notebook_repository = PostgresNotebookRepository(db)
-        source_repository = PostgresSourceRepository(db)
+        notebook_repository = MongoNotebookRepository(db)
+        source_repository = MongoSourceRepository(db)
 
-        # Create providers
-        weaviate_url = os.getenv("WEAVIATE_URL", "http://localhost:8080")
-        weaviate_key = os.getenv("WEAVIATE_KEY")
-        vector_db_provider = WeaviateVectorDatabaseProvider(url=weaviate_url, api_key=weaviate_key)
+        # Create providers (configured via VECTOR_DB_PROVIDER)
+        vector_db_provider = create_vector_database_provider()
         content_segmenter = SimpleContentSegmenter()
 
         # Create service with all dependencies
@@ -255,8 +238,6 @@ def ingest_notebook(
         # Cleanup
         if vector_db_provider:
             vector_db_provider.close()
-        if db:
-            db.close()
 
 
 def demo_similarity_searches(notebook_id: UUID, collection_name: str = COLLECTION_NAME):
@@ -270,10 +251,8 @@ def demo_similarity_searches(notebook_id: UUID, collection_name: str = COLLECTIO
     vector_db_provider = None
 
     try:
-        # Create vector database provider
-        weaviate_url = os.getenv("WEAVIATE_URL", "http://localhost:8080")
-        weaviate_key = os.getenv("WEAVIATE_KEY")
-        vector_db_provider = WeaviateVectorDatabaseProvider(url=weaviate_url, api_key=weaviate_key)
+        # Create vector database provider (configured via VECTOR_DB_PROVIDER)
+        vector_db_provider = create_vector_database_provider()
 
         print("="*70)
         print("  SIMILARITY SEARCH DEMONSTRATION")

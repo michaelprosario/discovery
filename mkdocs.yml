@@ -1,4 +1,5 @@
 site_name: Discovery
+docs_dir: MkDocs
 site_description: Local NotebookLM-like research system
 repo_url: https://github.com/michaelprosario/discovery
 theme:
@@ -41,6 +42,7 @@ nav:
       - Scripting: cli/scripting.md
   - Vector Stores:
       - Overview: vector-stores/overview.md
+      - MongoDB: vector-stores/mongodb.md
       - Chroma: vector-stores/chroma.md
       - Weaviate: vector-stores/weaviate.md
       - Provider Selection: vector-stores/provider-selection.md

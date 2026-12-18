@@ -1,7 +1,8 @@
 # Vector Stores Overview
 
-Discovery supports two vector providers through a common interface:
+Discovery supports three vector providers through a common interface (`IVectorDatabaseProvider`):
 
+- **MongoDB Vector Search** (default)
 - Weaviate
 - ChromaDB
 
@@ -9,6 +10,7 @@ Provider selection is controlled with environment variables and resolved via pro
 
 See:
 
+- [MongoDB](mongodb.md)
 - [Chroma](chroma.md)
 - [Weaviate](weaviate.md)
 - [Provider Selection](provider-selection.md)

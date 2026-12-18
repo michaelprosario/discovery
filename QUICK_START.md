@@ -39,10 +39,12 @@ uv run pytest tests/integration/ -v
 
 ## Run API Server 
 
+Start MongoDB first (Atlas Local image, supports vector search) and create your `.env`:
 
-## export DATABASE_URL
-export DATABASE_URL="postgresql://postgres:Foobar321@localhost:5432/postgres"
-
+```bash
+docker compose -f mongoDockerCompose/docker-compose.yaml up -d
+cp .env.example .env   # then set GOOGLE_API_KEY / GEMINI_API_KEY
+```
 ```bash
 # Start server using uv run
 uv run uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000

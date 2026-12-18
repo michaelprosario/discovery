@@ -613,10 +613,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#start-postgresql" class="md-nav__link">
+  <a href="#start-mongodb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Start PostgreSQL
+        Start MongoDB
       
     </span>
   </a>
@@ -636,10 +636,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#option-a-weaviate" class="md-nav__link">
+  <a href="#option-a-mongodb-default" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option A: Weaviate
+        Option A: MongoDB (default)
       
     </span>
   </a>
@@ -647,10 +647,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#option-b-chroma-persistent-local-mode" class="md-nav__link">
+  <a href="#option-b-weaviate" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option B: Chroma (persistent local mode)
+        Option B: Weaviate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-c-chroma-persistent-local-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option C: Chroma (persistent local mode)
       
     </span>
   </a>
@@ -659,17 +670,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#run-migrations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Run Migrations
-      
-    </span>
-  </a>
   
 </li>
       
@@ -1154,6 +1154,34 @@
     
   
     Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vector-stores/mongodb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MongoDB
   
 
     
@@ -2003,10 +2031,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#start-postgresql" class="md-nav__link">
+  <a href="#start-mongodb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Start PostgreSQL
+        Start MongoDB
       
     </span>
   </a>
@@ -2026,10 +2054,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#option-a-weaviate" class="md-nav__link">
+  <a href="#option-a-mongodb-default" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option A: Weaviate
+        Option A: MongoDB (default)
       
     </span>
   </a>
@@ -2037,10 +2065,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#option-b-chroma-persistent-local-mode" class="md-nav__link">
+  <a href="#option-b-weaviate" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option B: Chroma (persistent local mode)
+        Option B: Weaviate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-c-chroma-persistent-local-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option C: Chroma (persistent local mode)
       
     </span>
   </a>
@@ -2049,17 +2088,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#run-migrations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Run Migrations
-      
-    </span>
-  </a>
   
 </li>
       
@@ -2090,19 +2118,20 @@
 <p>To include docs tooling as well:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--extra<span class="w"> </span>docs
 </code></pre></div>
-<h2 id="start-postgresql">Start PostgreSQL<a class="headerlink" href="#start-postgresql" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>docker-compose<span class="w"> </span>-f<span class="w"> </span>pgDockerCompose/docker-compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
+<h2 id="start-mongodb">Start MongoDB<a class="headerlink" href="#start-mongodb" title="Permanent link">&para;</a></h2>
+<p>The compose file runs the MongoDB Atlas Local image, which includes the vector search engine used for RAG:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>mongoDockerCompose/docker-compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
+<p>There are no migrations. Collections are created on first write and indexes are created automatically when the API starts (or run <code>uv run python -m src.infrastructure.database.init_db</code>).</p>
 <h2 id="choose-a-vector-store">Choose A Vector Store<a class="headerlink" href="#choose-a-vector-store" title="Permanent link">&para;</a></h2>
-<p>You can use either Weaviate or Chroma.</p>
-<h3 id="option-a-weaviate">Option A: Weaviate<a class="headerlink" href="#option-a-weaviate" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>docker-compose<span class="w"> </span>-f<span class="w"> </span>weaviateDockerCompose/docker-compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
+<p>MongoDB Vector Search is the default and needs no extra service. Weaviate and Chroma remain available as alternatives.</p>
+<h3 id="option-a-mongodb-default">Option A: MongoDB (default)<a class="headerlink" href="#option-a-mongodb-default" title="Permanent link">&para;</a></h3>
+<p>Nothing else to start. See <a href="../../vector-stores/mongodb/">MongoDB vector store</a>.</p>
+<h3 id="option-b-weaviate">Option B: Weaviate<a class="headerlink" href="#option-b-weaviate" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>weaviateDockerCompose/docker-compose.yaml<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
-<h3 id="option-b-chroma-persistent-local-mode">Option B: Chroma (persistent local mode)<a class="headerlink" href="#option-b-chroma-persistent-local-mode" title="Permanent link">&para;</a></h3>
+<h3 id="option-c-chroma-persistent-local-mode">Option C: Chroma (persistent local mode)<a class="headerlink" href="#option-c-chroma-persistent-local-mode" title="Permanent link">&para;</a></h3>
 <p>No additional container is required for local persistent mode if configured with <code>CHROMA_PERSIST_DIR</code>.</p>
-<h2 id="run-migrations">Run Migrations<a class="headerlink" href="#run-migrations" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>alembic<span class="w"> </span>upgrade<span class="w"> </span>head
-</code></pre></div>
 <p>Next: <a href="../configuration/">Configuration</a></p>
 
 

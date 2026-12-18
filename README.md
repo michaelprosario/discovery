@@ -34,7 +34,7 @@ This FastAPI-based application follows Clean Architecture principles, ensuring c
 
 **🎯 Intelligent Research Management**
 - **Multi-Source Ingestion**: Import content from PDFs, DOCX, TXT, Markdown files, and web URLs
-- **Vector-Powered Search**: Semantic similarity search across all your research materials using Weaviate
+- **Vector-Powered Search**: Semantic similarity search across all your research materials using MongoDB Vector Search
 - **AI-Driven Insights**: Generate summaries, blog posts, and research outputs using Google Gemini
 - **Question Answering**: Ask natural language questions and get AI-powered answers from your sources using RAG (Retrieval-Augmented Generation)
 
@@ -60,7 +60,7 @@ This FastAPI-based application follows Clean Architecture principles, ensuring c
 ### Prerequisites
 
 - **Python 3.12+** - Modern Python runtime
-- **Docker** - For running PostgreSQL and Weaviate services  
+- **Docker** - For running MongoDB (Atlas Local, includes vector search)
 - **uv** - Fast Python package manager (recommended)
 
 ### Quick Setup
@@ -93,66 +93,72 @@ This FastAPI-based application follows Clean Architecture principles, ensuring c
 
 ### Environment Variables
 
-Create a `.env` file in the project root with these required variables:
+Copy the sample environment file and fill in your keys:
 
 ```bash
-# Database Configuration
-DATABASE_URL="postgresql://postgres:Foobar321@localhost:5432/postgres"
+cp .env.example .env
+```
+
+The key settings:
+
+```bash
+# MongoDB (system of record and default vector store)
+MONGODB_URI="mongodb://localhost:27017/?directConnection=true"
+MONGODB_DATABASE="discovery"
 
 # AI Services
-GEMINI_API_KEY="your_gemini_api_key_here"        # For Google Gemini LLM
+GEMINI_API_KEY="your_gemini_api_key_here"        # For Google Gemini LLM and embeddings
 GEMINI_MODEL="gemini-3-flash-preview"              # Gemini model to use (optional, defaults to gemini-2.0-flash-001)
 
 # Google Search Services
 GOOGLE_CUSTOM_SEARCH_API_KEY="your_google_search_api_key"     # For web search features
 GOOGLE_CUSTOM_SEARCH_ENGINE_ID="your_search_engine_id"        # Custom search engine ID
 
-# Vector Database (optional - defaults to localhost)
-WEAVIATE_URL="http://localhost:8080"             # Local Weaviate instance
-WEAVIATE_API_KEY="your_weaviate_cloud_key"       # Only for cloud instances
+# Vector Database (optional - defaults to mongodb)
+VECTOR_DB_PROVIDER="mongodb"                     # mongodb | weaviate | chroma
+EMBEDDING_MODEL="gemini-embedding-001"           # Embedding model used for MongoDB vector search
+EMBEDDING_DIMENSIONS="768"                       # Must match the vector index
 ```
 
 **Environment Variable Details:**
 
 | Variable | Purpose | Required | Default |
 |----------|---------|----------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | Yes | None |
-| `GEMINI_API_KEY` | Google Gemini API access for AI features | Yes | None |
+| `MONGODB_URI` | MongoDB connection string (Atlas `mongodb+srv://` supported) | Yes | `mongodb://localhost:27017/?directConnection=true` |
+| `MONGODB_DATABASE` | Database name | No | `discovery` |
+| `GEMINI_API_KEY` | Google Gemini API access for AI features and embeddings | Yes | None |
 | `GEMINI_MODEL` | Gemini model name (e.g., gemini-3-pro-preview) | No | `gemini-2.0-flash-001` |
 | `GOOGLE_CUSTOM_SEARCH_API_KEY` | Google Custom Search API for web search features | Yes | None |
 | `GOOGLE_CUSTOM_SEARCH_ENGINE_ID` | Custom search engine identifier for Google search | Yes | None |
-| `WEAVIATE_URL` | Weaviate vector database URL | No | `http://localhost:8080` |
-| `WEAVIATE_API_KEY` | Weaviate cloud authentication | No | None |
+| `VECTOR_DB_PROVIDER` | Vector store: `mongodb`, `weaviate`, or `chroma` | No | `mongodb` |
+| `EMBEDDING_MODEL` | Gemini embedding model (MongoDB provider) | No | `gemini-embedding-001` |
+| `EMBEDDING_DIMENSIONS` | Embedding vector size (MongoDB provider) | No | `768` |
+| `MONGODB_VECTOR_COLLECTION` | Collection holding vector chunks | No | `document_chunks` |
+| `MONGODB_VECTOR_INDEX_NAME` | Vector search index name | No | `document_chunks_vector_index` |
+| `WEAVIATE_URL` / `WEAVIATE_KEY` | Only when `VECTOR_DB_PROVIDER=weaviate` | No | `http://localhost:8080` / None |
 
 ### Starting Your Discovery Instance
 
 
-#### 1. Database Setup
+#### 1. Start MongoDB
 
-Start the PostgreSQL database using Docker:
-
-```bash
-# Start PostgreSQL container
-docker-compose -f pgDockerCompose/docker-compose.yaml up -d
-
-# Apply database migrations
-uv run alembic upgrade head
-```
-
-See [Database Migrations](#database-migrations) below for more details on creating and managing migrations.
-
-#### 2. Vector Database Setup (Optional)
-
-For semantic search capabilities, start Weaviate:
+Start a local MongoDB instance with Docker. The compose file uses the **MongoDB Atlas Local** image, which supports the vector search indexes used for RAG (a plain `mongo` image does not):
 
 ```bash
-# Start Weaviate vector database
-docker-compose -f weaviateDockerCompose/docker-compose.yaml up -d
+# Start MongoDB (port 27017)
+docker compose -f mongoDockerCompose/docker-compose.yaml up -d
+
+# Stop it (add -v to also delete the data volumes)
+docker compose -f mongoDockerCompose/docker-compose.yaml down
 ```
 
-This provides:
-- Weaviate vector database on port 8080
-- Text-to-vector transformer for generating embeddings
+There are no migrations to run: collections are created on first write and indexes are created automatically when the API starts. To create them explicitly (or reset the database), see [Database Setup](#database-setup).
+
+#### 2. Vector Search Setup
+
+Nothing extra is needed with the default `mongodb` vector provider. The first time a notebook's collection is created or ingested, Discovery creates a single vector search index (`document_chunks_vector_index`) in MongoDB. Gemini generates the embeddings, so `GEMINI_API_KEY` must be set.
+
+Using Weaviate or Chroma instead is still supported — set `VECTOR_DB_PROVIDER=weaviate` (start it with `docker compose -f weaviateDockerCompose/docker-compose.yaml up -d`) or `VECTOR_DB_PROVIDER=chroma`. See the [vector store docs](MkDocs/vector-stores/overview.md).
 
 #### 3. Launch the Application
 
@@ -182,55 +188,23 @@ Verify everything works correctly:
 uv run pytest tests/ -v
 ```
 
-### Database Migrations
+### Database Setup
 
-Discovery uses [Alembic](https://alembic.sqlalchemy.org/) to manage the PostgreSQL schema. The configuration lives in `alembic.ini`, and migration scripts are stored in `src/infrastructure/migrations/versions/`.
+Discovery stores all data in MongoDB. MongoDB is schemaless, so there are **no migrations**: collections are created on first write, and the required indexes (unique user emails, notebook/source lookups, etc.) are created idempotently when the API starts.
 
-Alembic reads the database connection from the `DATABASE_URL` environment variable (falling back to `postgresql://postgres:Foobar321@localhost:5432/postgres` if it isn't set), so make sure your `.env` is configured and PostgreSQL is running before applying migrations.
-
-**Apply all pending migrations (most common):**
+To create the indexes explicitly, or to wipe the database during development:
 
 ```bash
-# Upgrade the database to the latest schema
-uv run alembic upgrade head
+# Create indexes (safe to run repeatedly)
+uv run python -m src.infrastructure.database.init_db
+
+# Drop the whole database and recreate indexes (asks for confirmation)
+uv run python -m src.infrastructure.database.init_db --reset
 ```
 
-**Check current migration state:**
+Connection settings come from `MONGODB_URI` and `MONGODB_DATABASE` in `.env`. The data model, indexes, and vector search design are documented in [mongoPivotTechSpec.md](mongoPivotTechSpec.md).
 
-```bash
-# Show the revision currently applied to the database
-uv run alembic current
-
-# List the full migration history
-uv run alembic history --verbose
-```
-
-**Create a new migration:**
-
-```bash
-# Autogenerate a migration from changes to the SQLAlchemy models
-uv run alembic revision --autogenerate -m "describe your change"
-
-# Or create an empty migration to fill in manually
-uv run alembic revision -m "describe your change"
-```
-
-Review the generated script in `src/infrastructure/migrations/versions/` before applying it, then run `uv run alembic upgrade head`.
-
-**Roll back migrations:**
-
-```bash
-# Undo the most recent migration
-uv run alembic downgrade -1
-
-# Roll back to a specific revision
-uv run alembic downgrade <revision-id>
-
-# Roll back everything
-uv run alembic downgrade base
-```
-
-> **Note:** Run all Alembic commands from the project root so it can locate `alembic.ini`. If you've activated the virtual environment (`source .venv/bin/activate`), you can drop the `uv run` prefix and call `alembic` directly.
+> **Upgrading from the PostgreSQL version?** Data is not migrated automatically. Start with a fresh MongoDB database and re-import sources and re-ingest vectors.
 
 ## Architecture & Clean Code Principles
 
@@ -267,7 +241,7 @@ Discovery follows **Clean Architecture** principles as advocated by Robert C. Ma
 | Rule | Implementation |
 |------|----------------|
 | **Core Independence** | `src/core/` has minimal dependencies - only domain logic |
-| **Interface Definition** | Core defines `INotebookRepository`, Infrastructure implements `SqlNotebookRepository` |
+| **Interface Definition** | Core defines `INotebookRepository`, Infrastructure implements `MongoNotebookRepository` |
 | **Dependency Direction** | API → Core ← Infrastructure (never Core → Infrastructure) |
 | **Command/Query Pattern** | Services use structured command/query objects as inputs |
 | **Result Pattern** | All services return `Result<T>` objects for consistent error handling |
@@ -285,9 +259,9 @@ The project is organized into three main layers:
 - `results/`: Standardized result types
 
 **Infrastructure Layer** (`src/infrastructure/`):
-- `repositories/`: Database access implementations
-- `providers/`: External service implementations (LLM, Vector DB)
-- `database/`: Database models and migrations
+- `repositories/`: MongoDB repository implementations
+- `providers/`: External service implementations (LLM, embeddings, vector DB)
+- `database/`: MongoDB connection management and index bootstrap
 
 **API Layer** (`src/api/`):
 - `main.py`: FastAPI application setup

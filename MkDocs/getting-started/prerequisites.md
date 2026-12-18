@@ -3,7 +3,7 @@
 Install the following before starting Discovery:
 
 - Python 3.12+
-- Docker
+- Docker (runs MongoDB locally via `mongoDockerCompose/docker-compose.yaml`)
 - uv (recommended package manager and task runner)
 
 ## Install uv
